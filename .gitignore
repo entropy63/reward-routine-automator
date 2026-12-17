@@ -50,6 +50,14 @@ tasks/
 src-gingerbread/node_modules/
 src-gingerbread/dist/
 
+# --- src-honeycomb is a TypeScript + esbuild build. Commit its SOURCE (its
+# tests, package files and extension pages too, which the broad rules above
+# would otherwise swallow), but not node_modules or the dist build output.
+# Its tests read live-page captures from outside the folder, never from it. ---
+!src-honeycomb/**
+src-honeycomb/node_modules/
+src-honeycomb/dist/
+
 # --- deepseek-harness is a separate, unrelated project that happens to sit
 # in this working tree; it must never be committed here ---
 deepseek-harness/

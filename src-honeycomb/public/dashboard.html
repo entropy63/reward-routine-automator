@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Honeycomb dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="dashboard">
+  <header class="top page-top">
+    <div class="brand"><img src="icons/icon32.png" alt="" width="24" height="24">Honeycomb <span class="muted small">Reward Routine Automator 7</span></div>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#overview-section">Overview</a>
+      <a href="#settings-section">Settings</a>
+      <a href="#log-section">Activity</a>
+    </nav>
+  </header>
+  <main>
+    <section id="overview-section" aria-label="Overview"><div id="overview"></div></section>
+    <section id="settings-section" aria-label="Settings"><h1>Settings</h1><div id="settings" class="settings"></div></section>
+    <section id="log-section" aria-label="Activity log"><div id="log"></div></section>
+  </main>
+  <div id="flash" class="flash" role="status" aria-live="polite"></div>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>
