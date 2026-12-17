@@ -1,267 +1,223 @@
-// The dashboard (the extension's options page): overview, points history,
-// settings and the full activity log. It is an extension page only; nothing
-// here is exposed to websites.
+// The dashboard (the extension's options page): overview, settings and the
+// full activity log. Built once from one storage read; afterwards each part
+// redraws only when its own storage keys change. It is an extension page
+// only; nothing here is exposed to websites.
 
-import type { QuerySourceId, Settings, StepId } from '../shared/settings.ts'
-import {
-  DEFAULT_SETTINGS, QUERY_SOURCE_IDS, QUERY_SOURCE_LABEL, QUERY_SOURCE_ORIGINS, STEP_LABEL, getSettings, saveSettings,
-} from '../shared/settings.ts'
-import type { HistoryPoint, Job, LogEntry, Stats } from '../shared/storage.ts'
-import { KEYS, getLocal } from '../shared/storage.ts'
+import { DEFAULT_SETTINGS, STEP_IDS, STEP_LABEL, getSettings } from '../shared/settings.ts'
+import type { StepId } from '../shared/settings.ts'
+import type { LogEntry } from '../shared/storage.ts'
+import { KEYS } from '../shared/storage.ts'
 import { send, type Command } from '../shared/messages.ts'
-import { dailyGains } from '../core/history.ts'
+import { buildPlan } from '../core/plan.ts'
 import { backupFileName, makeBackup, readBackup } from '../core/backup.ts'
-import { applyTheme, h, mount, watchStorage } from './dom.ts'
-import { balanceCard, planCard, progressCard } from './today.ts'
+import { combCells, combSummary } from './comb.ts'
+import { HistoryChart } from './chart.ts'
+import { confirmButton, flash, h, icon, mount, setText } from './dom.ts'
+import { clockTime, dayHeading, hhmm } from './format.ts'
+import { buildSettingsForm, syncSettingsForm } from './settings-form.ts'
+import { loadState, updateParts, watchState, type Part, type UiState } from './store.ts'
+import { applyTheme, bootTheme } from './theme.ts'
+import {
+  CombView, LivePanel, balanceView, isFirstRun, lastRunView, logRow, planList, planSummary, readProblem, streaksView,
+} from './today.ts'
 
-const overview = document.getElementById('overview')!
-const settingsRoot = document.getElementById('settings')!
-const logRoot = document.getElementById('log')!
-let logFilter: 'all' | 'problems' = 'all'
-let notice = ''
+bootTheme()
 
-async function command(cmd: Command): Promise<void> {
-  const reply = await send(cmd).catch((e) => ({ ok: false, error: String(e) }))
-  notice = reply.ok ? '' : reply.error || 'Something went wrong.'
-  void renderOverview()
+let state: UiState
+let pending: 'run' | 'stop' | 'refresh' | 'step' | null = null
+let errorText = ''
+
+async function command(cmd: Command, what: typeof pending): Promise<void> {
+  pending = what
+  errorText = ''
+  renderControls()
+  const reply = await send(cmd).catch((e: unknown) => ({ ok: false, error: e instanceof Error ? e.message : String(e) }))
+  if (!reply.ok) errorText = reply.error || 'The extension did not answer. Reload this page and try again.'
+  if (what !== 'stop' || !reply.ok) pending = null
+  renderControls()
 }
 
-// ---- overview -------------------------------------------------------------
+// ---- header ------------------------------------------------------------------
 
-function historyChart(history: HistoryPoint[]): HTMLElement {
-  const gains = dailyGains(history).slice(-30)
-  if (gains.length < 2) {
-    return h('p', { class: 'muted small' }, 'The chart fills in as the routine reads your balance on different days.')
+const headStatus = h('span', { class: 'head-status', 'aria-hidden': 'true' })
+const headButton = h('button', { type: 'button', class: 'btn btn-sm' })
+headButton.addEventListener('click', () => {
+  if (state.job) void command({ type: 'stop' }, 'stop')
+  else void command({ type: 'runRoutine' }, 'run')
+})
+mount(document.getElementById('head-run')!, headStatus, headButton)
+
+// ---- overview ----------------------------------------------------------------
+
+const band = h('div', { class: 'band' })
+const balanceSlot = h('div', { class: 'band-balance' })
+const comb = new CombView()
+const combAside = h('span', { class: 'aside' })
+const combNote = h('p', { class: 'comb-note' })
+const streakSlot = h('div', { class: 'band-streaks' })
+const todaySlot = h('div', { class: 'band-today' },
+  h('div', { class: 'band-today-head' }, h('h2', null, 'Today'), combAside),
+  comb.el, combNote, streakSlot)
+
+const chart = new HistoryChart()
+const runButton = h('button', { type: 'button', class: 'btn btn-big run' })
+const refreshButton = h('button', { type: 'button', class: 'btn btn-big', onclick: () => void command({ type: 'refreshStats' }, 'refresh') },
+  icon('refresh'), 'Refresh stats')
+runButton.addEventListener('click', () => {
+  if (state.job) void command({ type: 'stop' }, 'stop')
+  else void command({ type: 'runRoutine' }, 'run')
+})
+const errorLine = h('p', { class: 'alert', role: 'alert', hidden: true })
+const live = new LivePanel()
+const lastRunSlot = h('div', { class: 'last-run-slot' })
+const planSlot = h('div', { class: 'plan-slot' })
+const stepButtons = STEP_IDS.map((id: StepId) =>
+  h('button', { type: 'button', class: 'chip', onclick: () => void command({ type: 'runSteps', steps: [id] }, 'step') }, STEP_LABEL[id]))
+const automationSlot = h('div', { class: 'automation-slot' })
+
+const overview = h('div', { class: 'overview-grid' },
+  h('section', { class: 'panel chart-panel', 'aria-labelledby': 'chart-title' },
+    h('div', { class: 'panel-head' }, h('h2', { id: 'chart-title' }, 'Points per day')),
+    chart.el),
+  h('section', { class: 'panel routine-panel', 'aria-labelledby': 'routine-title' },
+    h('div', { class: 'panel-head' }, h('h2', { id: 'routine-title' }, 'Routine')),
+    h('div', { class: 'controls' }, runButton, refreshButton),
+    errorLine,
+    live.el,
+    lastRunSlot,
+    planSlot,
+    h('details', { class: 'one-step' },
+      h('summary', null, h('h3', null, 'Run one step'), h('span', { class: 'aside' }, 'Runs even if today looks done')),
+      h('div', { class: 'chips' }, ...stepButtons))),
+  h('section', { class: 'panel automation-panel', 'aria-labelledby': 'automation-title' },
+    h('div', { class: 'panel-head' },
+      h('h2', { id: 'automation-title' }, 'Automation'),
+      h('a', { class: 'aside-link', href: '#settings-start' }, 'Change')),
+    automationSlot))
+mount(document.getElementById('overview-root')!, band, overview)
+
+function renderBand(): void {
+  if (isFirstRun(state)) {
+    band.classList.add('first')
+    mount(band,
+      h('div', { class: 'welcome' },
+        h('h2', null, 'Welcome to Honeycomb'),
+        h('p', null, 'Honeycomb runs your daily Microsoft Rewards routine in this browser profile and does only what today still needs.'),
+        h('ol', { class: 'welcome-steps' },
+          h('li', null, h('span', null, 'Sign in to '), h('a', { href: 'https://www.bing.com/', target: '_blank', rel: 'noreferrer' }, 'bing.com'), ' in this browser profile.'),
+          h('li', null, 'Press Run routine. The first run reads your Rewards page, then works through the steps.'),
+          h('li', null, 'Choose when it runs by itself: at browser start, at a set time, or in background rounds. ', h('a', { href: '#settings-start' }, 'Open the settings')))),
+      todaySlot)
+    todaySlot.hidden = true
+    return
   }
-  const w = 560
-  const hgt = 140
-  const max = Math.max(1, ...gains.map((g) => Math.abs(g.gain)))
-  const bw = w / gains.length
-  const ns = 'http://www.w3.org/2000/svg'
-  const svg = document.createElementNS(ns, 'svg')
-  svg.setAttribute('viewBox', `0 0 ${w} ${hgt}`)
-  svg.setAttribute('class', 'chart')
-  svg.setAttribute('role', 'img')
-  svg.setAttribute('aria-label', `Daily points change over the last ${gains.length} recorded days`)
-  const base = hgt - 18
-  gains.forEach((g, i) => {
-    const barH = Math.max(1, (Math.abs(g.gain) / max) * (base - 6))
-    const rect = document.createElementNS(ns, 'rect')
-    rect.setAttribute('x', String(i * bw + 2))
-    rect.setAttribute('width', String(Math.max(2, bw - 4)))
-    rect.setAttribute('y', String(base - barH))
-    rect.setAttribute('height', String(barH))
-    rect.setAttribute('rx', '2')
-    rect.setAttribute('class', g.gain >= 0 ? 'gain' : 'drop')
-    const title = document.createElementNS(ns, 'title')
-    title.textContent = `${g.day}: ${g.gain >= 0 ? '+' : ''}${g.gain.toLocaleString()}`
-    rect.appendChild(title)
-    svg.appendChild(rect)
-  })
-  const axis = document.createElementNS(ns, 'line')
-  axis.setAttribute('x1', '0'); axis.setAttribute('x2', String(w))
-  axis.setAttribute('y1', String(base)); axis.setAttribute('y2', String(base))
-  axis.setAttribute('class', 'axis')
-  svg.appendChild(axis)
-  for (const [i, anchor] of [[0, 'start'], [gains.length - 1, 'end']] as const) {
-    const t = document.createElementNS(ns, 'text')
-    t.setAttribute('x', String(anchor === 'start' ? 0 : w))
-    t.setAttribute('y', String(hgt - 4))
-    t.setAttribute('text-anchor', anchor)
-    t.textContent = gains[i].day.slice(5)
-    svg.appendChild(t)
-  }
-  const wrap = h('div')
-  wrap.appendChild(svg)
-  return wrap
+  band.classList.remove('first')
+  todaySlot.hidden = false
+  const problem = readProblem(state)
+  mount(balanceSlot,
+    balanceView(state),
+    problem
+      ? h('div', { class: 'alert problem' }, icon('alert'),
+        h('div', null,
+          h('p', { class: 'alert-title' }, 'Rewards could not be read'),
+          h('p', null, 'Check that this browser profile is signed in to bing.com, then refresh stats.'),
+          h('p', { class: 'alert-detail' }, `Last attempt: ${problem}`),
+          h('a', { href: 'https://rewards.bing.com/', target: '_blank', rel: 'noreferrer' }, 'Open Rewards', icon('external', 14))))
+      : null)
+  if (band.firstElementChild !== balanceSlot) mount(band, balanceSlot, todaySlot)
 }
 
-async function renderOverview(): Promise<void> {
-  const [settings, stats, history, job] = await Promise.all([
-    getSettings(),
-    getLocal<Stats | null>(KEYS.stats, null),
-    getLocal<HistoryPoint[]>(KEYS.history, []),
-    getLocal<Job | null>(KEYS.job, null),
-  ])
-  applyTheme(settings.appearance, settings.accent)
-  mount(overview,
-    h('div', { class: 'run-row' },
-      job
-        ? h('button', { class: 'primary danger', onclick: () => command({ type: 'stop' }) }, 'Stop')
-        : h('button', { class: 'primary', onclick: () => command({ type: 'runRoutine' }) }, 'Run routine'),
-      h('button', { class: 'secondary', disabled: !!job, onclick: () => command({ type: 'refreshStats' }) }, 'Refresh stats')),
-    notice ? h('p', { class: 'error', role: 'alert' }, notice) : null,
-    h('div', { class: 'grid' },
-      h('div', { class: 'col' },
-        balanceCard(stats, history, settings),
-        h('section', { class: 'card' }, h('h2', null, 'Points per day'), historyChart(history))),
-      h('div', { class: 'col' }, planCard(settings, stats, job), progressCard(stats))))
+function renderComb(): void {
+  const cells = combCells(state.settings, state.stats)
+  comb.update(cells, state.job?.current ?? null)
+  const summary = combSummary(cells)
+  setText(combAside, summary.known ? `${summary.done} of ${summary.total} done` : '')
+  combNote.textContent = !summary.known ? 'Today’s progress shows after the next read.' : ''
+  combNote.hidden = !combNote.textContent
+  const streaks = streaksView(state)
+  if (streaks) mount(streakSlot, streaks)
+  else mount(streakSlot)
 }
 
-// ---- settings -------------------------------------------------------------
-
-type Patch = Partial<Settings>
-async function save(patch: Patch): Promise<void> {
-  await saveSettings(patch)
-  flash('Saved')
-}
-
-function flash(text: string): void {
-  const el = document.getElementById('flash')!
-  el.textContent = text
-  el.classList.add('show')
-  setTimeout(() => el.classList.remove('show'), 1200)
-}
-
-function field(label: string, control: HTMLElement, hint?: string): HTMLElement {
-  return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), control, hint ? h('span', { class: 'hint' }, hint) : null)
-}
-
-function toggle(label: string, value: boolean, onChange: (v: boolean) => void, hint?: string): HTMLElement {
-  return h('label', { class: 'toggle' },
-    h('input', { type: 'checkbox', checked: value, onchange: (e: Event) => onChange((e.target as HTMLInputElement).checked) }),
-    h('span', null, label, hint ? h('span', { class: 'hint' }, hint) : null))
-}
-
-function number(value: number, min: number, max: number, onChange: (v: number) => void): HTMLInputElement {
-  return h('input', { type: 'number', value: String(value), min: String(min), max: String(max),
-    onchange: (e: Event) => onChange(Number((e.target as HTMLInputElement).value)) })
-}
-
-function timeInput(value: string, onChange: (v: string) => void): HTMLInputElement {
-  return h('input', { type: 'time', value, onchange: (e: Event) => onChange((e.target as HTMLInputElement).value) })
-}
-
-function select<T extends string>(value: T, options: [T, string][], onChange: (v: T) => void): HTMLSelectElement {
-  return h('select', { onchange: (e: Event) => onChange((e.target as HTMLSelectElement).value as T) },
-    ...options.map(([v, label]) => h('option', { value: v, selected: v === value }, label)))
-}
-
-function move<T>(list: T[], index: number, by: number): T[] {
-  const next = [...list]
-  const to = index + by
-  if (to < 0 || to >= next.length) return next
-  ;[next[index], next[to]] = [next[to], next[index]]
-  return next
-}
-
-function orderList<T extends string>(order: T[], label: (id: T) => string, enabled: (id: T) => boolean,
-  setEnabled: (id: T, on: boolean) => void, setOrder: (next: T[]) => void): HTMLElement {
-  return h('ol', { class: 'order' }, ...order.map((id, i) =>
-    h('li', null,
-      h('label', { class: 'toggle inline' },
-        h('input', { type: 'checkbox', checked: enabled(id), onchange: (e: Event) => setEnabled(id, (e.target as HTMLInputElement).checked) }),
-        h('span', null, label(id))),
-      h('span', { class: 'order-btns' },
-        h('button', { class: 'mini', disabled: i === 0, 'aria-label': `Move ${label(id)} up`, onclick: () => setOrder(move(order, i, -1)) }, '↑'),
-        h('button', { class: 'mini', disabled: i === order.length - 1, 'aria-label': `Move ${label(id)} down`, onclick: () => setOrder(move(order, i, 1)) }, '↓')))))
-}
-
-async function setSource(s: Settings, id: QuerySourceId, on: boolean): Promise<void> {
-  const origin = QUERY_SOURCE_ORIGINS[id]
-  if (on && origin) {
-    const granted = await chrome.permissions.request({ origins: [origin] })
-    if (!granted) { flash('Permission declined'); await renderSettings(); return }
-  }
-  if (!on && origin) await chrome.permissions.remove({ origins: [origin] }).catch(() => false)
-  const enabled = new Set(s.querySources)
-  if (on) enabled.add(id); else enabled.delete(id)
-  await save({ querySources: sourceOrder(s).filter((x) => enabled.has(x)) })
-  await renderSettings()
-}
-
-// Enabled sources first in their saved order, then the disabled ones.
-function sourceOrder(s: Settings): QuerySourceId[] {
-  return [...s.querySources, ...QUERY_SOURCE_IDS.filter((id) => !s.querySources.includes(id))]
-}
-
-async function renderSettings(): Promise<void> {
-  const s = await getSettings()
-  const rerender = async (patch: Patch) => { await save(patch); await renderSettings() }
-  mount(settingsRoot,
-    h('section', { class: 'card' },
-      h('h2', null, 'Routine steps'),
-      h('p', { class: 'hint' }, 'Turn steps on or off and set their order. The stats read always runs first, because every skip decision depends on it.'),
-      orderList<StepId>(s.stepOrder, (id) => STEP_LABEL[id], (id) => s.steps[id],
-        (id, on) => void rerender({ steps: { ...s.steps, [id]: on } }), (next) => void rerender({ stepOrder: next })),
-      h('div', { class: 'row' },
-        field('Daily set tiles', number(s.dailySetMax, 0, 10, (v) => void save({ dailySetMax: v })), '0 opens all'),
-        field('Keep-earning tiles', number(s.keepEarningMax, 0, 20, (v) => void save({ keepEarningMax: v })), '0 opens all'))),
-
-    h('section', { class: 'card' },
-      h('h2', null, 'Searches'),
-      field('Mode', select(s.searchMode, [['auto', 'Automatic: only what today still needs'], ['fixed', 'Fixed count']], (v) => void rerender({ searchMode: v }))),
-      h('div', { class: 'row' },
-        field(s.searchMode === 'auto' ? 'Fallback count' : 'Searches per run', number(s.searchCount, 1, 60, (v) => void save({ searchCount: v })),
-          s.searchMode === 'auto' ? 'Used when progress cannot be read' : undefined),
-        field('Min pause (s)', number(s.minDelaySec, 2, 300, (v) => void save({ minDelaySec: v }))),
-        field('Max pause (s)', number(s.maxDelaySec, 2, 600, (v) => void save({ maxDelaySec: v })))),
-      h('h3', null, 'Where queries come from'),
-      h('p', { class: 'hint' }, 'Wikipedia and Google Trends ask for access to that one site when you turn them on.'),
-      orderList<QuerySourceId>(sourceOrder(s), (id) => QUERY_SOURCE_LABEL[id], (id) => s.querySources.includes(id),
-        (id, on) => void setSource(s, id, on),
-        (next) => void rerender({ querySources: next.filter((id) => s.querySources.includes(id)) }))),
-
-    h('section', { class: 'card' },
-      h('h2', null, 'Automation'),
-      toggle('Run when the browser starts', s.runOnStartup, (v) => void rerender({ runOnStartup: v })),
-      s.runOnStartup ? h('div', { class: 'indent' },
-        toggle('Only once per day', s.oncePerDay, (v) => void save({ oncePerDay: v })),
-        toggle('Ask first, with a countdown notification', s.confirmStartup, (v) => void rerender({ confirmStartup: v })),
-        s.confirmStartup ? field('Countdown (s)', number(s.confirmDelaySec, 30, 300, (v) => void save({ confirmDelaySec: v }))) : null) : null,
-      toggle('Daily scheduled run', s.scheduleEnabled, (v) => void rerender({ scheduleEnabled: v }),
-        'Runs at this time, or on the next wake if the browser was closed'),
-      s.scheduleEnabled ? h('div', { class: 'indent' }, field('Time', timeInput(s.scheduleTime, (v) => void save({ scheduleTime: v })))) : null,
-      toggle('Evening reminder', s.nudgeEnabled, (v) => void rerender({ nudgeEnabled: v }), 'Only when something is still open'),
-      s.nudgeEnabled ? h('div', { class: 'indent' }, field('Time', timeInput(s.nudgeTime, (v) => void save({ nudgeTime: v })))) : null,
-      toggle('Background search rounds', s.prowlEnabled, (v) => void rerender({ prowlEnabled: v }),
-        '2 to 5 searches at random intervals until the search cap is reached'),
-      s.prowlEnabled ? h('div', { class: 'indent row' },
-        field('Min wait (min)', number(s.prowlMinMin, 5, 240, (v) => void save({ prowlMinMin: v }))),
-        field('Max wait (min)', number(s.prowlMaxMin, 5, 480, (v) => void save({ prowlMaxMin: v })))) : null),
-
-    h('section', { class: 'card' },
-      h('h2', null, 'Workspace and look'),
-      field('Where the routine works', select(s.workWindow, [['separate', 'Its own window, closed when done'], ['current', 'A tab in my current window']], (v) => void save({ workWindow: v }))),
-      h('div', { class: 'row' },
-        field('Points goal', number(s.goalPoints, 0, 10_000_000, (v) => void save({ goalPoints: v })), '0 hides the goal'),
-        field('Appearance', select(s.appearance, [['system', 'Follow system'], ['light', 'Light'], ['dark', 'Dark']], (v) => void save({ appearance: v }))),
-        field('Accent', h('input', { type: 'color', value: s.accent, onchange: (e: Event) => void save({ accent: (e.target as HTMLInputElement).value }) })))),
-
-    h('section', { class: 'card' },
-      h('h2', null, 'Data'),
-      h('div', { class: 'chip-row' },
-        h('button', { class: 'secondary', onclick: async () => { await chrome.storage.sync.set({ settings: DEFAULT_SETTINGS }); flash('Defaults restored'); await renderSettings() } }, 'Restore default settings'),
-        h('button', { class: 'secondary', onclick: () => command({ type: 'resetHistory' }).then(() => flash('History cleared')) }, 'Clear points history'),
-        h('button', { class: 'secondary', onclick: exportBackup }, 'Export backup'),
-        h('button', { class: 'secondary', onclick: () => importInput.click() }, 'Import backup'),
-        h('button', { class: 'secondary', onclick: copyDiagnostics }, 'Copy diagnostics')),
-      h('p', { class: 'hint' }, 'A backup holds your settings and points history, nothing about your account.')))
-}
-
-// A file input kept outside the re-rendered settings, so a pick survives a re-render.
-const importInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true,
-  onchange: async (e: Event) => {
-    const input = e.target as HTMLInputElement
-    const file = input.files?.[0]
-    input.value = ''
-    if (!file) return
-    try {
-      const { settings, history } = readBackup(await file.text())
-      await chrome.storage.sync.set({ settings })
-      if (history.length) await chrome.storage.local.set({ [KEYS.history]: history })
-      flash('Backup restored')
-      await renderSettings()
-    } catch (err) {
-      flash(err instanceof Error ? err.message : 'Could not read that file')
+function renderControls(): void {
+  const job = state.job
+  if (!job && pending === 'stop') pending = null
+  for (const [btn, big] of [[runButton, true], [headButton, false]] as const) {
+    btn.replaceChildren()
+    const size = big ? 'btn-big' : 'btn-sm'
+    if (job) {
+      btn.className = `btn ${size} btn-danger run`
+      btn.append(icon('stop', big ? 16 : 14), pending === 'stop' ? 'Stopping…' : 'Stop')
+      btn.disabled = pending === 'stop'
+    } else {
+      btn.className = `btn ${size} btn-primary run`
+      btn.append(icon('play', big ? 16 : 14), pending === 'run' ? 'Starting…' : 'Run routine')
+      btn.disabled = pending === 'run'
     }
-  } }) as HTMLInputElement
+  }
+  refreshButton.disabled = !!job || pending != null
+  for (const b of stepButtons) b.disabled = !!job || pending != null
+  errorLine.hidden = !errorText
+  errorLine.replaceChildren(icon('alert'), h('span', null, errorText))
+  const s = job?.current === 'search' ? job.search : null
+  setText(headStatus, job ? `${job.current ? STEP_LABEL[job.current] : 'Working'}${s ? ` ${s.submitted}/${s.submitted + s.remaining}` : ''}` : '')
+  headStatus.hidden = !job
+}
+
+function renderPlan(): void {
+  if (state.job) { mount(planSlot); return }
+  const plan = buildPlan(state.settings, state.stats)
+  mount(planSlot,
+    h('div', { class: 'sub-head' }, h('h3', null, 'If you run it now'), h('span', { class: 'aside' }, planSummary(plan))),
+    planList(plan))
+}
+
+function automationRow(name: string, on: boolean, text: string, ...extras: (string | null)[]): HTMLElement {
+  return h('div', { class: `auto-row${on ? ' on' : ''}` },
+    h('dt', null, h('span', { class: 'auto-dot', 'aria-hidden': 'true' }), name),
+    h('dd', null, text, ...extras.map((x) => (x ? h('span', { class: 'auto-extra' }, x) : null))))
+}
+
+function renderAutomation(): void {
+  const s = state.settings
+  const sch = state.schedule ?? {}
+  const startup = s.runOnStartup
+    ? [s.confirmStartup ? `Runs after a ${s.confirmDelaySec} s countdown you can cancel` : 'Runs straight away', s.oncePerDay ? 'once a day' : 'every start'].join(', ')
+    : 'Off'
+  const pendingStart = sch.pendingStartupAt && sch.pendingStartupAt > Date.now() ? `Starting at ${clockTime(sch.pendingStartupAt)}` : null
+  const prowl = s.prowlEnabled ? `Every ${s.prowlMinMin} to ${s.prowlMaxMin} min until the search cap` : 'Off'
+  const quiet = s.prowlEnabled && s.quietHoursEnabled ? `Quiet from ${hhmm(s.quietStart)} to ${hhmm(s.quietEnd)}` : null
+  const nextRound = s.prowlEnabled && sch.nextProwlAt ? `Next round around ${clockTime(sch.nextProwlAt)}` : null
+  mount(automationSlot, h('dl', { class: 'automation' },
+    automationRow('Browser start', s.runOnStartup, startup, pendingStart),
+    automationRow('Daily run', s.scheduleEnabled, s.scheduleEnabled ? `At ${hhmm(s.scheduleTime)}` : 'Off'),
+    automationRow('Evening reminder', s.nudgeEnabled, s.nudgeEnabled ? `At ${hhmm(s.nudgeTime)}, when something is still open` : 'Off'),
+    automationRow('Background rounds', s.prowlEnabled, prowl, quiet, nextRound)))
+}
+
+// ---- settings and data ------------------------------------------------------------
+
+// A file input outside everything that redraws, so a pick survives a redraw.
+const importInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true })
+importInput.addEventListener('change', async () => {
+  const file = importInput.files?.[0]
+  importInput.value = ''
+  if (!file) return
+  try {
+    const { settings, history } = readBackup(await file.text())
+    await chrome.storage.sync.set({ settings })
+    if (history.length) await chrome.storage.local.set({ [KEYS.history]: history })
+    flash(`Backup restored${history.length ? ` with ${history.length} days of history` : ''}`)
+  } catch (err) {
+    flash(err instanceof Error ? err.message : 'That file could not be read')
+  }
+})
 document.body.append(importInput)
 
 async function exportBackup(): Promise<void> {
-  const backup = makeBackup(await getSettings(), await getLocal<HistoryPoint[]>(KEYS.history, []), chrome.runtime.getManifest().version)
+  const backup = makeBackup(await getSettings(), state.history, chrome.runtime.getManifest().version)
   const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
-  const a = h('a', { href: url, download: backupFileName() }) as HTMLAnchorElement
+  const a = h('a', { href: url, download: backupFileName() })
   document.body.append(a)
   a.click()
   a.remove()
@@ -273,38 +229,135 @@ async function copyDiagnostics(): Promise<void> {
   const data = await chrome.storage.local.get([KEYS.stats, KEYS.lastJob, KEYS.schedule])
   const report = {
     version: chrome.runtime.getManifest().version,
-    settings: await getSettings(),
+    userAgent: navigator.userAgent,
+    settings: state.settings,
     ...data,
-    log: (await getLocal<LogEntry[]>(KEYS.log, [])).slice(-60),
+    log: state.log.slice(-60),
   }
   await navigator.clipboard.writeText(JSON.stringify(report, null, 2))
   flash('Diagnostics copied')
 }
 
-// ---- log ------------------------------------------------------------------
-
-async function renderLog(): Promise<void> {
-  const entries = await getLocal<LogEntry[]>(KEYS.log, [])
-  const shown = (logFilter === 'problems' ? entries.filter((e) => e.level === 'warn' || e.level === 'error') : entries).slice().reverse()
-  mount(logRoot,
-    h('section', { class: 'card' },
-      h('div', { class: 'card-head' },
-        h('h2', null, 'Activity'),
-        h('div', { class: 'chip-row' },
-          select(logFilter, [['all', 'Everything'], ['problems', 'Problems only']], (v) => { logFilter = v; void renderLog() }),
-          h('button', { class: 'mini', onclick: async () => {
-            await navigator.clipboard.writeText(shown.map((e) => `${new Date(e.at).toISOString()} [${e.level}] ${e.text}`).join('\n'))
-            flash('Log copied')
-          } }, 'Copy'),
-          h('button', { class: 'mini', onclick: () => command({ type: 'clearLog' }) }, 'Clear'))),
-      shown.length
-        ? h('ul', { class: 'log tall' }, ...shown.map((e) =>
-          h('li', { class: e.level }, h('time', null, new Date(e.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })), ' ', e.text)))
-        : h('p', { class: 'muted small' }, 'No entries.')))
+function dataAction(button: HTMLElement, text: string): HTMLElement {
+  return h('div', { class: 'data-action' }, button, h('p', { class: 'row-hint' }, text))
 }
 
-watchStorage([KEYS.stats, KEYS.job, KEYS.history, 'settings'], () => void renderOverview())
-watchStorage([KEYS.log], () => void renderLog())
-void renderOverview()
-void renderSettings()
-void renderLog()
+const dataRows = h('div', { class: 'data-actions' },
+  dataAction(h('button', { type: 'button', class: 'btn', onclick: () => void exportBackup() }, icon('download'), 'Export backup'),
+    'Saves your settings and points history as a file.'),
+  dataAction(h('button', { type: 'button', class: 'btn', onclick: () => importInput.click() }, icon('upload'), 'Import backup'),
+    'Restores settings and history from a Honeycomb file.'),
+  dataAction(h('button', { type: 'button', class: 'btn', onclick: () => void copyDiagnostics() }, icon('copy'), 'Copy diagnostics'),
+    'Settings, the last run and recent log lines, for a bug report.'),
+  dataAction(confirmButton('Clear points history', 'Press again to clear', async () => {
+    const reply = await send({ type: 'resetHistory' })
+    flash(reply.ok ? 'Points history cleared' : reply.error || 'Could not clear the history')
+  }), 'Empties the chart. Your Rewards balance is not touched.'),
+  dataAction(confirmButton('Restore default settings', 'Press again to restore', async () => {
+    await chrome.storage.sync.set({ settings: DEFAULT_SETTINGS })
+    flash('Default settings restored')
+  }), 'Puts every setting back to how it started.'))
+
+mount(document.getElementById('settings-root')!, buildSettingsForm(dataRows))
+
+// ---- activity log -------------------------------------------------------------
+
+let logFilter: 'all' | 'problems' = 'all'
+let logLimit = 150
+const logList = h('div', { class: 'log-days' })
+const logMore = h('button', { type: 'button', class: 'btn btn-sm log-more', onclick: () => { logLimit += 200; renderLog() } }, 'Show older entries')
+const filterButtons = ([['all', 'Everything'], ['problems', 'Problems only']] as const).map(([value, label]) =>
+  h('button', {
+    type: 'button', class: 'seg-btn', 'aria-pressed': String(value === logFilter),
+    onclick: () => {
+      logFilter = value
+      for (const b of filterButtons) b.setAttribute('aria-pressed', String(b === filterButtons[value === 'all' ? 0 : 1]))
+      renderLog()
+    },
+  }, label))
+
+function shownEntries(): LogEntry[] {
+  return (logFilter === 'problems' ? state.log.filter((e) => e.level === 'warn' || e.level === 'error') : state.log).slice().reverse()
+}
+
+mount(document.getElementById('activity-root')!,
+  h('div', { class: 'activity-head' },
+    h('h1', { id: 'activity-title' }, 'Activity'),
+    h('div', { class: 'activity-tools' },
+      h('div', { class: 'seg-buttons', role: 'group', 'aria-label': 'Show' }, ...filterButtons),
+      h('button', {
+        type: 'button', class: 'btn btn-sm', onclick: async () => {
+          await navigator.clipboard.writeText(shownEntries().map((e) => `${new Date(e.at).toISOString()} [${e.level}] ${e.text}`).join('\n'))
+          flash('Log copied')
+        },
+      }, icon('copy', 14), 'Copy'),
+      confirmButton('Clear', 'Press again to clear', () => send({ type: 'clearLog' }), 'btn btn-sm'))),
+  logList, logMore)
+
+function renderLog(): void {
+  const entries = shownEntries()
+  const shown = entries.slice(0, logLimit)
+  logMore.hidden = entries.length <= logLimit
+  if (!shown.length) {
+    mount(logList, h('p', { class: 'empty' }, logFilter === 'problems' ? 'No warnings or problems.' : 'Nothing logged yet. Runs, reads and schedule events show up here.'))
+    return
+  }
+  const groups: HTMLElement[] = []
+  let heading = ''
+  let list: HTMLElement | null = null
+  for (const e of shown) {
+    const d = dayHeading(e.at)
+    if (d !== heading || !list) {
+      heading = d
+      list = h('ol', { class: 'log' })
+      groups.push(h('section', { class: 'log-day', 'aria-label': d }, h('h2', { class: 'log-day-title' }, d), list))
+    }
+    list.append(logRow(e))
+  }
+  logList.replaceChildren(...groups)
+}
+
+// ---- section highlighting in the header -----------------------------------------
+
+const navLinks = [...document.querySelectorAll<HTMLAnchorElement>('.dash-nav a')]
+const sections = navLinks.map((a) => document.querySelector(a.hash)).filter((el): el is HTMLElement => !!el)
+const spy = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue
+    for (const a of navLinks) a.toggleAttribute('aria-current', a.hash === `#${entry.target.id}`)
+  }
+}, { rootMargin: '-40% 0px -55% 0px' })
+for (const s of sections) spy.observe(s)
+
+// ---- wiring ----------------------------------------------------------------------
+
+const parts: Part[] = [
+  { keys: ['settings'], render: (s) => { applyTheme(s.settings.appearance, s.settings.accent); syncSettingsForm(s.settings) } },
+  { keys: ['settings', 'stats', 'history', 'lastJob', 'job'], render: renderBand },
+  { keys: ['settings', 'stats', 'job'], render: renderComb },
+  { keys: ['history'], render: (s) => chart.update(s.history) },
+  { keys: ['job'], render: renderControls },
+  { keys: ['job'], render: (s) => live.update(s.job) },
+  { keys: ['job', 'lastJob', 'stats'], render: (s) => mount(lastRunSlot, s.job || readProblem(s) ? null : lastRunView(s.lastJob)) },
+  { keys: ['settings', 'stats', 'job'], render: renderPlan },
+  { keys: ['settings', 'schedule'], render: renderAutomation },
+  { keys: ['log'], render: renderLog },
+]
+
+loadState().then((loaded) => {
+  state = loaded
+  updateParts(parts, state, null)
+  document.body.classList.add('ready')
+  watchState(state, (changed) => updateParts(parts, state, changed))
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView()
+}).catch((e: unknown) => {
+  mount(document.getElementById('overview-root')!, h('p', { class: 'alert', role: 'alert' }, icon('alert'), `Could not open: ${e instanceof Error ? e.message : e}`))
+})
+
+// Relative times ("read 5 min ago") and the automation line stay current.
+setInterval(() => {
+  if (!state || document.visibilityState !== 'visible') return
+  renderBand()
+  renderAutomation()
+}, 30_000)
+
