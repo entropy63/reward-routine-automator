@@ -10,6 +10,14 @@
 //
 // The work tab is made the active tab of its window, because Rewards and Bing
 // throttle or ignore input in hidden tabs, but the window is never focused.
+// Every tab the routine owns is muted (activities can autoplay) and exempt
+// from Memory Saver's automatic discarding, which would reload it mid-step.
+//
+// Ownership is the whole safety rule: only the work tab, the tabs it opens
+// and (in "separate" mode) the routine's own window are ever closed. If the
+// person closes the work tab or the routine window, the run stops and the
+// rest of what it opened goes too; a worker that restarts and finds its work
+// tab gone closes what is left.
 
 import type { WorkWindow } from '../shared/settings.ts'
 
@@ -24,8 +32,8 @@ interface Space {
 let space: Space | null = null
 let onUserClosed: (() => void) | null = null
 
-// Called when the person closes the routine's own window (or, in "current"
-// mode, its work tab) while it is in use. The runner treats that as Stop.
+// Called when the person closes the routine's own window (or its work tab)
+// while it is in use. The runner treats that as Stop.
 export function onWorkspaceClosedByUser(handler: () => void): void {
   onUserClosed = handler
 }
@@ -38,17 +46,28 @@ async function persist(): Promise<void> {
   })
 }
 
-// After a worker restart: pick the workspace back up if its tab still exists.
+// Muted, and never discarded by Memory Saver while the routine needs it.
+async function protect(tabId: number): Promise<void> {
+  await chrome.tabs.update(tabId, { autoDiscardable: false, muted: true }).catch(() => {})
+}
+
+// After a worker restart: pick the workspace back up if its tab still exists,
+// otherwise close whatever the routine had opened besides it.
 export async function restoreWorkspace(): Promise<void> {
   const got = (await chrome.storage.session.get(SESSION_KEY))[SESSION_KEY] as (Omit<Space, 'extraTabs'> & { extraTabs: number[] }) | null | undefined
   if (!got) return
-  try {
-    await chrome.tabs.get(got.tabId)
+  if (await tabAlive(got.tabId)) {
     space = { ...got, extraTabs: new Set(got.extraTabs || []) }
-  } catch {
-    space = null
-    await persist()
+    return
   }
+  space = null
+  await persist()
+  if (got.ownsWindow) await chrome.windows.remove(got.windowId).catch(() => {})
+  else if (got.extraTabs?.length) await chrome.tabs.remove(got.extraTabs).catch(() => {})
+}
+
+export function hasWorkspace(): boolean {
+  return space != null
 }
 
 async function tabAlive(tabId: number): Promise<boolean> {
@@ -65,7 +84,8 @@ export async function workTab(url: string, mode: WorkWindow): Promise<number> {
     await chrome.tabs.update(space.tabId, { url, active: true })
     return space.tabId
   }
-  space = null
+  // The work tab is gone (closed between steps): drop what is left of it.
+  if (space) await closeWorkspace()
   if (mode === 'separate') {
     try {
       const win = await chrome.windows.create({ url, focused: false, type: 'normal', width: 1280, height: 900 })
@@ -73,6 +93,7 @@ export async function workTab(url: string, mode: WorkWindow): Promise<number> {
       if (win?.id != null && tabId != null) {
         space = { mode, windowId: win.id, tabId, extraTabs: new Set(), ownsWindow: true }
         await persist()
+        await protect(tabId)
         return tabId
       }
     } catch (e) {
@@ -85,6 +106,7 @@ export async function workTab(url: string, mode: WorkWindow): Promise<number> {
   if (tab.id == null) throw new Error('Could not open a tab')
   space = { mode: 'current', windowId: last.id, tabId: tab.id, extraTabs: new Set(), ownsWindow: false }
   await persist()
+  await protect(tab.id)
   return tab.id
 }
 
@@ -96,15 +118,31 @@ export function watchSpawnedTabs(): void {
     if (tab.openerTabId === space.tabId || (space.ownsWindow && tab.windowId === space.windowId)) {
       space.extraTabs.add(tab.id)
       void persist()
+      void protect(tab.id)
     }
   })
-  chrome.tabs.onRemoved.addListener((tabId) => {
+  chrome.tabs.onRemoved.addListener((tabId, info) => {
     if (!space) return
-    if (tabId === space.tabId && space.mode === 'current') {
+    if (tabId === space.tabId) {
+      // The work tab closed under the run: the person closed it, or its window.
+      const s = space
       space = null
+      void persist()
+      if (s.ownsWindow && !info.isWindowClosing) void chrome.windows.remove(s.windowId).catch(() => {})
+      else if (!s.ownsWindow && s.extraTabs.size) void chrome.tabs.remove([...s.extraTabs]).catch(() => {})
       onUserClosed?.()
-    } else space.extraTabs.delete(tabId)
+    } else if (space.extraTabs.delete(tabId)) {
+      void persist()
+    }
+  })
+  // A tab Chrome swaps for another keeps its role under the new id.
+  chrome.tabs.onReplaced.addListener((added, removed) => {
+    if (!space) return
+    if (space.tabId === removed) space.tabId = added
+    else if (space.extraTabs.delete(removed)) space.extraTabs.add(added)
+    else return
     void persist()
+    void protect(added)
   })
   chrome.windows.onRemoved.addListener((windowId) => {
     if (space?.ownsWindow && space.windowId === windowId) {

@@ -102,13 +102,14 @@ const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 // deadline passes, or the tab goes away. The worker's timers are not
 // throttled like a hidden page's, and each call runs in the page at once, so
 // a covered or minimized routine window no longer stalls the wait. A call
-// that fails while the page is still navigating is retried; a closed tab
-// throws (as inject() does), and so does a page that never answered at all.
+// that fails (the page is still navigating, or showing an error page that
+// Chrome reloads by itself) is retried for up to `failMs`; a closed tab
+// throws at once (as inject() does), and so does a page that never answered.
 export async function pollPage<F extends (...args: any[]) => StepReply>(
   tabId: number,
   func: F,
   args: Parameters<F>,
-  opts: { deadlineMs: number; everyMs?: number; callMs?: number; checkpoint?: () => void },
+  opts: { deadlineMs: number; everyMs?: number; callMs?: number; failMs?: number; checkpoint?: () => void },
 ): Promise<Polled<ReturnType<F>>> {
   const until = Date.now() + opts.deadlineMs
   const every = opts.everyMs ?? 500
@@ -116,12 +117,14 @@ export async function pollPage<F extends (...args: any[]) => StepReply>(
   let hidden = false
   let calls = 0
   let failure: unknown = null
+  let failingSince = 0
   for (;;) {
     opts.checkpoint?.()
     const left = until - Date.now()
     try {
       const r = await inject(tabId, func, args, Math.max(1500, Math.min(opts.callMs ?? 10000, left)))
       calls++
+      failingSince = 0
       if (r) {
         reply = r
         failure = null
@@ -134,6 +137,8 @@ export async function pollPage<F extends (...args: any[]) => StepReply>(
     } catch (e) {
       if (tabGone(e)) throw e
       failure = e
+      failingSince ||= Date.now()
+      if (Date.now() - failingSince >= (opts.failMs ?? 10000)) break
     }
     const remaining = until - Date.now()
     if (remaining <= 0) break
