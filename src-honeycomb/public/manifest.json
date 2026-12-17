@@ -24,11 +24,12 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Honeycomb",
+    "default_title": "Honeycomb: today's Rewards routine",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
-      "32": "icons/icon32.png"
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
     }
   },
   "options_ui": {
