@@ -57,6 +57,10 @@ export interface SearchProgress {
   startPair: [number, number] | null // points pair when the step started
   submitted: number // searches confirmed this step
   failures: number // consecutive failed attempts
+  roundSubmitted?: number // searches confirmed in the current batch (the rate reading's denominator)
+  pointsPerSearch?: number // the rate this step sizes its batches with
+  via?: { url: number; typed: number; fallback: number } // how the confirmed searches went out
+  typingTrouble?: string // why typing last failed, for the step note
 }
 
 export interface Job {
@@ -90,6 +94,7 @@ export const KEYS = {
   lastJob: 'lastJob',
   schedule: 'schedule',
   recentQueries: 'recentQueries',
+  searchRate: 'searchRate', // RateMemory: the points a search earned, learned by the search step
 } as const
 
 export const EMPTY_SCHEDULE: ScheduleState = {
