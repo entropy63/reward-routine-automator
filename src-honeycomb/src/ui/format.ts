@@ -1,6 +1,8 @@
 // Text formatting shared by the popup and the dashboard. Pure: no DOM, no
 // chrome.*; the tests import it directly.
 
+import { localDayKey } from '../core/verdicts.ts'
+
 export function points(n: number): string {
   return n.toLocaleString('en-US')
 }
@@ -21,7 +23,7 @@ export function relativeTime(at: number, now = Date.now()): string {
 }
 
 export function clockTime(at: number): string {
-  return new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 
 // Elapsed time as a stopwatch: 0:07, 4:05, 1:02:03.
@@ -54,17 +56,13 @@ export function shortDay(day: string): string {
   return `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}`
 }
 
-export function dayKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
 // Heading for a group of log entries: "Today", "Yesterday", "Mon, Dec 15".
 export function dayHeading(at: number, now = new Date()): string {
-  const day = dayKey(new Date(at))
-  if (day === dayKey(now)) return 'Today'
+  const day = localDayKey(new Date(at))
+  if (day === localDayKey(now)) return 'Today'
   const y = new Date(now)
   y.setDate(y.getDate() - 1)
-  if (day === dayKey(y)) return 'Yesterday'
+  if (day === localDayKey(y)) return 'Yesterday'
   const d = new Date(at)
   return `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`
 }
@@ -76,6 +74,13 @@ export function dayAfter(days: number, from = new Date()): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`
 }
 
+// A stored "HH:MM" in the user's clock style: "9:00 AM" or "09:00".
+export function hhmm(value: string): string {
+  const m = /^(\d{2}):(\d{2})$/.exec(value)
+  if (!m) return value
+  return new Date(2000, 0, 1, Number(m[1]), Number(m[2])).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+}
+
 export type MedalTone = 'gold' | 'silver' | 'bronze' | 'platinum' | 'member'
 
 export function medalTone(membership: string | null | undefined): MedalTone {
@@ -85,8 +90,4 @@ export function medalTone(membership: string | null | undefined): MedalTone {
   if (v.includes('silver')) return 'silver'
   if (v.includes('bronze')) return 'bronze'
   return 'member'
-}
-
-export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${points(n)} ${n === 1 ? one : many}`
 }

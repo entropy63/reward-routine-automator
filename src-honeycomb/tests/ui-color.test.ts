@@ -39,6 +39,10 @@ test('every accent yields readable tokens in both themes', () => {
     assert.ok(contrast(t.onAccent, t.fill) >= 4.5, `button text on ${accent}`)
     for (const bg of SURFACES.light.backgrounds) assert.ok(contrast(t.inkLight, bg) >= 4.5, `light ink of ${accent} on ${bg}`)
     for (const bg of SURFACES.dark.backgrounds) assert.ok(contrast(t.inkDark, bg) >= 4.5, `dark ink of ${accent} on ${bg}`)
+    assert.ok(contrast(t.tintLight, SURFACES.light.ink) >= 4.5, `light tint of ${accent}`)
+    assert.ok(contrast(t.tintDark, SURFACES.dark.ink) >= 4.5, `dark tint of ${accent}`)
+    for (const bg of SURFACES.light.backgrounds) assert.ok(contrast(t.barLight, bg) >= 3, `light bars of ${accent} on ${bg}`)
+    for (const bg of SURFACES.dark.backgrounds) assert.ok(contrast(t.barDark, bg) >= 3, `dark bars of ${accent} on ${bg}`)
   }
 })
 

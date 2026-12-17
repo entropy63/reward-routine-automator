@@ -67,6 +67,20 @@ export interface AccentTokens {
   onAccent: string // text and icons on `fill`
   inkLight: string // the accent as text on the light theme's surfaces
   inkDark: string // the accent as text on the dark theme's surfaces
+  tintLight: string // a half-full comb cell on the light theme; ink text stays AA
+  tintDark: string // the same on the dark theme
+  barLight: string // chart bars on the light theme: at least 3:1 against its surfaces
+  barDark: string // the same on the dark theme
+}
+
+// The accent mixed into `base` at `share`, backed off toward `base` until
+// `ink` reads on it at AA.
+export function tintFor(accent: string, base: string, ink: string, share = 0.5): string {
+  for (let t = share; t > 0; t -= 0.05) {
+    const candidate = mix(base, accent, t)
+    if (contrast(candidate, ink) >= 4.5) return candidate
+  }
+  return base
 }
 
 // The surfaces text sits on in each theme; they mirror style.css.
@@ -91,5 +105,9 @@ export function accentTokens(accent: string): AccentTokens {
     onAccent,
     inkLight: inkFor(safe, SURFACES.light.backgrounds, SURFACES.light.ink),
     inkDark: inkFor(safe, SURFACES.dark.backgrounds, SURFACES.dark.ink),
+    tintLight: tintFor(safe, SURFACES.light.backgrounds[0], SURFACES.light.ink, 0.45),
+    tintDark: tintFor(safe, SURFACES.dark.backgrounds[0], SURFACES.dark.ink, 0.5),
+    barLight: inkFor(safe, SURFACES.light.backgrounds, SURFACES.light.ink, 3),
+    barDark: inkFor(safe, SURFACES.dark.backgrounds, SURFACES.dark.ink, 3),
   }
 }
