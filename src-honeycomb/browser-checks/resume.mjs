@@ -1,7 +1,8 @@
 // Resume check: starts a fixed 6-search run against a fake Bing, kills the
 // service worker after 2 searches (as Chrome does when it suspends an idle
-// worker), backdates the heartbeat past the stale limit, wakes the worker and
-// expects the remaining searches to finish without repeating the first ones.
+// worker), backdates the heartbeat (any wake resumes an orphaned run, however
+// fresh its heartbeat), wakes the worker and expects the remaining searches
+// to finish without repeating the first ones, and the routine window closed.
 import { chromium } from 'playwright-core'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync } from 'node:fs'
@@ -24,6 +25,9 @@ await ctx.route(/^https:\/\/(?!(www|api)\.bing\.com)/, (r) => r.abort())
 let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker')
 const id = new URL(sw.url()).host
 await sw.evaluate(() => chrome.storage.sync.set({ settings: { searchMode: 'fixed', searchCount: 6, minDelaySec: 2, maxDelaySec: 2 } }))
+// The install handler opens the dashboard, and Chrome puts it in a blank tab
+// if one is showing: let it land first, or it takes over the popup's tab.
+for (let i = 0; i < 50 && !ctx.pages().some((p) => p.url().endsWith('/dashboard.html')); i++) await new Promise((r) => setTimeout(r, 100))
 const page = await ctx.newPage()
 await page.goto(`chrome-extension://${id}/popup.html`)
 console.log('start', await page.evaluate(() => chrome.runtime.sendMessage({ type: 'runSteps', steps: ['search'] })))
@@ -52,7 +56,11 @@ for (let i = 0; i < 90; i++) {
 const log = await page.evaluate(async () => (await chrome.storage.local.get('log')).log.map((e) => e.level + ' ' + e.text))
 console.log(log.join('\n'))
 console.log('searches before kill:', killedAt, 'during the pause:', stalled - killedAt, 'total:', searches.length)
-const ok = searches.length >= 6 && searches.length <= 7 && log.some((l) => l.includes('Resuming'))
+// The resumed run picks up the routine window the stopped worker left (it
+// survives in session storage) and closes it at the end like any other.
+const windows = await page.evaluate(async () => (await chrome.windows.getAll({ populate: true })).map((w) => w.tabs.map((t) => t.url)))
+console.log('windows left:', windows.length, JSON.stringify(windows))
+const ok = searches.length >= 6 && searches.length <= 7 && log.some((l) => l.includes('Resuming')) && windows.length === 1
 console.log(ok ? 'RESUME OK' : 'RESUME FAILED')
 await ctx.close()
 process.exit(ok ? 0 : 1)

@@ -11,6 +11,9 @@
 //           Rewards page runs hidden, with Chrome's real timer throttling
 // Both runs must read every value, claim, open every unfinished tile, send
 // the image, finish, and leave no routine window or tab behind.
+//   stop    a third run presses Stop (from the popup) while the opened
+//           keep-earning tabs are registering: the run must end within
+//           seconds and nothing it opened may stay or come back.
 //
 // Why not Playwright: it turns on focus emulation for every page it can see,
 // which keeps hidden pages "visible" and unthrottled. This check starts
@@ -18,7 +21,7 @@
 // request interceptor serves the fake site, and the only target it attaches
 // to is the extension's service worker. No page is ever attached.
 //
-// Usage: npm run build && node browser-checks/rel-rewards.mjs [normal|hidden|both]
+// Usage: npm run build && node browser-checks/rel-rewards.mjs [normal|hidden|stop|all]
 // Env:   HONEYCOMB_DIST (default ../dist), HONEYCOMB_OUT (profiles; default
 //        /tmp/pw), CHROME_PATH (default /usr/bin/google-chrome)
 import { spawn } from 'node:child_process'
@@ -28,7 +31,7 @@ import { mkdirSync } from 'node:fs'
 const ext = process.env.HONEYCOMB_DIST || fileURLToPath(new URL('../dist', import.meta.url))
 const out = process.env.HONEYCOMB_OUT || '/tmp/pw'
 const chromePath = process.env.CHROME_PATH || '/usr/bin/google-chrome'
-const which = process.argv[2] || 'both'
+const which = process.argv[2] || 'all'
 mkdirSync(out, { recursive: true })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -250,6 +253,8 @@ async function run(mode) {
     const id = ++nextId
     pending.set(id, resolve)
     ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }))
+    // No answer in 15 s: an error reply instead of a hang.
+    setTimeout(() => { if (pending.delete(id)) resolve({ id, error: { message: `${method} timed out` } }) }, 15000)
   })
   ws.addEventListener('message', (e) => {
     const m = JSON.parse(e.data)
@@ -307,8 +312,15 @@ async function run(mode) {
     // Headless Chrome shows a tab that becomes active in a minimized window
     // as visible (a real minimized window keeps every tab hidden). The fake
     // pages report each visibility change at once, so a Rewards page that
-    // turns visible has its window restored and minimized again.
-    seen.onVisible = () => void sw(`chrome.windows.getAll().then(async (ws) => {
+    // turns visible has its window restored and minimized again (the
+    // restore itself shows the page for a moment: not acted on again).
+    let fixedAt = 0
+    seen.onVisible = () => {
+      if (Date.now() - fixedAt < 2000) return
+      fixedAt = Date.now()
+      reminimize()
+    }
+    const reminimize = () => void sw(`chrome.windows.getAll().then(async (ws) => {
       for (const w of ws) if (!${JSON.stringify(initialWindows)}.includes(w.id)) {
         await chrome.windows.update(w.id, { state: 'normal' }).catch(() => {})
         await chrome.windows.update(w.id, { state: 'minimized' }).catch(() => {})
@@ -325,10 +337,34 @@ async function run(mode) {
     return true
   })()`)
 
+  // Stop, the way the popup's button sends it.
+  async function popupStop() {
+    const id = await sw('chrome.runtime.id')
+    const made = await send('Target.createTarget', { url: `chrome-extension://${id}/popup.html` })
+    const targetId = made.result?.targetId
+    const att = await send('Target.attachToTarget', { targetId, flatten: true })
+    if (process.env.REL_VERBOSE) console.log('  popup target', JSON.stringify(made), JSON.stringify(att).slice(0, 200))
+    // Sent without waiting for the answer: the popup closes itself when the
+    // run it shows ends, and its answer goes with it.
+    let sent = false
+    for (let i = 0; i < 30 && !sent; i++) {
+      const r = await send('Runtime.evaluate', { returnByValue: true, expression:
+        `!!(globalThis.chrome && chrome.runtime && chrome.runtime.sendMessage) && (chrome.runtime.sendMessage({ type: 'stop' }).catch(() => {}), true)` }, att.result?.sessionId)
+      sent = r.result?.result?.value === true
+      if (!sent) await sleep(100)
+    }
+    void send('Target.closeTarget', { targetId })
+    return sent
+  }
+
   let job = null
   let started = false
   const windowStates = new Set()
   const stateLog = []
+  let stopAt = 0
+  let stoppedAt = 0
+  let tabsAtStop = 0
+  const windowsAfterStop = new Set()
   for (let i = 0; i < 720; i++) { // 6 min
     await sleep(500)
     job = await sw(`chrome.storage.local.get('job').then((g) => g.job || null)`).catch(() => job)
@@ -340,6 +376,24 @@ async function run(mode) {
       windowStates.add(st)
     }
     if (job) started = true
+    if (mode === 'stop') {
+      if (!stopAt && job?.current === 'keepEarning' && /register/.test(job.status || '')) {
+        tabsAtStop = (await sw(`chrome.tabs.query({}).then((ts) => ts.filter((t) => /rwid=ke/.test(t.url || t.pendingUrl || '')).length)`)) || 0
+        stopAt = Date.now()
+        const reply = await popupStop()
+        console.log(`  stop pressed at ${((stopAt - t0) / 1000).toFixed(1)}s with ${tabsAtStop} keep-earning tabs open (sent: ${reply})`)
+      }
+      if (stopAt && !job && !stoppedAt) stoppedAt = Date.now()
+      if (stopAt && Date.now() - stopAt > 1500) {
+        // A window with a web page in it, other than the person's own.
+        const webWindows = await sw(`chrome.windows.getAll({ populate: true }).then((ws) => ws.filter((w) => !${JSON.stringify(initialWindows)}.includes(w.id) &&
+          w.tabs.some((t) => /^https?:/.test(t.pendingUrl || t.url || ''))).map((w) => w.id))`).catch(() => [])
+        for (const id of webWindows) windowsAfterStop.add(id)
+      }
+      if (stoppedAt && Date.now() - stoppedAt > 8000) break // watch for anything reopening
+      if (!stopAt && started && !job) break // finished before Stop could be pressed
+      continue
+    }
     if (started && !job) break
     if (i % 20 === 0) console.log(`  ${mode} ${Math.round((Date.now() - t0) / 1000)}s ${job?.status ?? (started ? 'done' : 'waiting')}`)
   }
@@ -365,7 +419,13 @@ async function run(mode) {
   const tickRate = tickRates.length ? tickRates.reduce((a, b) => a + b, 0) / tickRates.length : null
   const leftovers = windows.filter((w) => !initialWindows.includes(w.id) || w.tabs.some((u) => /bing\.com/.test(u)))
   const nonNull = (v) => v != null && v !== ''
-  const checks = {
+  const checks = mode === 'stop' ? {
+    'stop pressed while keep-earning tabs were open': stopAt > 0 && tabsAtStop > 0,
+    'run ended within 3 s': stoppedAt > 0 && stoppedAt - stopAt <= 3000,
+    'log says Stopped': entries.some((e) => e.text === 'Stopped.'),
+    'nothing reopened after the stop': windowsAfterStop.size === 0,
+    'routine window and tabs closed': leftovers.length === 0,
+  } : {
     finished: entries.some((e) => /^Finished in/.test(e.text)) && !job,
     'read: points, search pair, daily set, keep earning': /12,345 points/.test(readLine) && /search 15\/60/.test(readLine) && /daily set /.test(readLine) && /3 of 4 activities open/.test(readLine),
     'read: every streak and card': !!stats && ['availablePoints', 'dailyStreak', 'membership', 'stampBonus', 'searchPoints'].every((k) => nonNull(stats[k])) &&
@@ -377,6 +437,7 @@ async function run(mode) {
     'no step failed': !entries.some((e) => e.level === 'error'),
     'routine window and tabs closed': leftovers.length === 0,
   }
+  if (mode === 'stop') console.log(`run ended ${((stoppedAt - stopAt) / 1000).toFixed(1)}s after Stop`)
   if (mode === 'hidden') {
     checks['pages ran hidden'] = hiddenShare >= 0.8
     checks['routine window minimized'] = windowStates.has('minimized')
@@ -404,7 +465,7 @@ async function run(mode) {
   return ok
 }
 
-const modes = which === 'both' ? ['normal', 'hidden'] : [which]
+const modes = which === 'all' ? ['normal', 'hidden', 'stop'] : which === 'both' ? ['normal', 'hidden'] : [which]
 let allOk = true
 for (const mode of modes) allOk = (await run(mode)) && allOk
 process.exit(allOk ? 0 : 1)
