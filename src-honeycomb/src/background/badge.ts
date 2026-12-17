@@ -17,5 +17,8 @@ export function showBadge(job: Job | null): void {
   if (text === last) return
   last = text
   void chrome.action.setBadgeText({ text }).catch(() => {})
-  if (text) void chrome.action.setBadgeBackgroundColor({ color: '#6d5dfc' }).catch(() => {})
+  if (text) {
+    void chrome.action.setBadgeBackgroundColor({ color: '#f2a20c' }).catch(() => {})
+    void chrome.action.setBadgeTextColor?.({ color: '#22170a' })?.catch?.(() => {})
+  }
 }

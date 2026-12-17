@@ -102,7 +102,7 @@ export const DEFAULT_SETTINGS: Settings = {
   workWindow: 'separate',
   goalPoints: 0,
   appearance: 'system',
-  accent: '#6d5cff',
+  accent: '#f2a20c',
 }
 
 const clampInt = (value: unknown, min: number, max: number, fallback: number): number => {

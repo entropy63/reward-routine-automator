@@ -27,10 +27,9 @@ import { randomDelayMs } from '../core/schedule.ts'
 import { bingSearchUrl, isResultsFor, queryKey, resultsQuery } from '../core/queries.ts'
 import { typingPlan } from '../core/typing.ts'
 import { prepareSearchBox, submitSearchBox, typeSearchKey, type BoxReply } from '../page/search-keys.ts'
-import { readRewardsStats } from '../page/read-stats.ts'
 import { friendlyError, inject, StepError, withTimeout } from './inject.ts'
-import { readStats, REWARDS_DASHBOARD, REWARDS_EARN } from './stats.ts'
-import { existingWorkTab, sleep, waitForLoad, workTab } from './workspace.ts'
+import { readSearchPoints, readStats } from './stats.ts'
+import { existingWorkTab, sleep, workTab } from './workspace.ts'
 import { nextQuery, prefetchQuery, rememberSubmitted } from './queries.ts'
 import { checkpoint, Stopped, type StepContext, type StepOutcome } from './context.ts'
 
@@ -44,7 +43,6 @@ const START_MS = 6000 // a pressed search starts its navigation within this
 const COMMIT_MS = 20000 // and the results page commits within this
 const ERROR_GRACE_MS = 6000 // time for Chrome to reload its own error page
 const HEARTBEAT_MS = 30000
-const READ_MS = 20000
 
 type Via = 'url' | 'typed' | 'fallback'
 
@@ -283,22 +281,18 @@ async function settledPair(ctx: StepContext, startPair: [number, number] | null)
 // pass for an unchanged one. A fresh pair is stored like any read, so the
 // popup and the scheduler's skip check see it.
 async function freshSearchPair(ctx: StepContext): Promise<[number, number] | null> {
-  for (const url of [REWARDS_DASHBOARD, REWARDS_EARN]) {
-    checkpoint(ctx)
-    const tabId = await workTab(url, ctx.settings.workWindow)
-    await waitForLoad(tabId, 30000)
-    checkpoint(ctx)
-    const raw = await stoppable(ctx, inject(tabId, readRewardsStats, [READ_MS, 'search'], READ_MS + 10000)).catch((e) => {
-      if (e instanceof Stopped) throw e
-      console.warn(`search points read of ${url} failed`, e)
-      return null
-    })
-    const pair = progressPair(raw?.searchPoints)
-    if (raw && pair) {
-      const previous = await getLocal<Stats | null>(KEYS.stats, null)
-      await setLocal(KEYS.stats, overlayStats(previous, mergeStats(raw, null, Date.now())))
-      return pair
-    }
+  checkpoint(ctx)
+  const raw = await stoppable(ctx, readSearchPoints(ctx.settings.workWindow)).catch((e) => {
+    if (e instanceof Stopped) throw e
+    console.warn('search points read failed', e)
+    return null
+  })
+  checkpoint(ctx)
+  const pair = progressPair(raw?.searchPoints)
+  if (raw && pair) {
+    const previous = await getLocal<Stats | null>(KEYS.stats, null)
+    await setLocal(KEYS.stats, overlayStats(previous, mergeStats(raw, null, Date.now())))
+    return pair
   }
   return null
 }

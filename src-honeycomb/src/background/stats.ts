@@ -69,6 +69,19 @@ async function readPage(url: string, mode: Mode, windowMode: WorkWindow): Promis
   return out
 }
 
+// The search-points pair as Rewards shows it now: the dashboard, then the Earn
+// page. Returns the raw read that carried a pair, or null when neither did.
+// Unlike readStats it never falls back to today's last known pair, so a
+// caller checking progress after a batch cannot mistake "not read" for
+// "unchanged". The caller stores the result.
+export async function readSearchPoints(windowMode: WorkWindow): Promise<RawStats | null> {
+  for (const url of [REWARDS_DASHBOARD, REWARDS_EARN]) {
+    const read = await readPage(url, 'search', windowMode)
+    if (read.raw?.searchPoints != null) return read.raw
+  }
+  return null
+}
+
 export async function readStats(scope: 'full' | 'search', windowMode: WorkWindow): Promise<Stats | null> {
   const pages: PageRead[] = []
   if (scope === 'search') {

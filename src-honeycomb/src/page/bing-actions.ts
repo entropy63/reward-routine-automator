@@ -1,65 +1,7 @@
 // @ts-nocheck
-// Page-side Bing actions: typing a search and handing an image to visual
-// search. Injected with executeScript({ func }); each function is
+// Page-side Bing actions: handing an image to visual search. (Typing a search
+// lives in search-keys.ts.) Injected with executeScript({ func }); each function is
 // self-contained.
-
-// Types `query` into Bing's search box one character at a time and submits.
-// Resolves { ok, reason? } BEFORE submitting (in the next task), so the
-// navigation cannot swallow the reply; the worker confirms the results page.
-export function typeSearch(query: string, expiresAt: number): Promise<{ ok: boolean; reason?: string }> {
-  return new Promise((resolve) => {
-    const marker = {}
-    window.__honeycombSearch = marker
-    let done = false
-    const finish = (ok, reason) => {
-      if (done) return
-      done = true
-      resolve(reason ? { ok, reason } : { ok })
-    }
-    const alive = () => !done && Date.now() < expiresAt && window.__honeycombSearch === marker
-    const input = document.querySelector('#sb_form_q') || document.querySelector('textarea[name="q"]') ||
-      document.querySelector('input[name="q"]') || document.querySelector('input[type="search"]')
-    if (!input) { finish(false, 'search box not found'); return }
-    const form = document.querySelector('#sb_form') || input.form
-    const button = document.querySelector('#sb_form_go') || (form && form.querySelector('[type="submit"]'))
-    if (!button && !form) { finish(false, 'search button not found'); return }
-
-    const proto = Object.getPrototypeOf(input)
-    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set
-    const setValue = (v) => (setter ? setter.call(input, v) : (input.value = v))
-    const key = (type, k) => input.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true, cancelable: true, composed: true }))
-
-    input.focus()
-    setValue('')
-    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'deleteContentBackward' }))
-    let i = 0
-    function next() {
-      if (!alive()) { finish(false, 'typing expired'); return }
-      if (i >= query.length) {
-        setTimeout(() => {
-          if (!alive()) { finish(false, 'typing expired'); return }
-          finish(true)
-          setTimeout(() => {
-            if (window.__honeycombSearch !== marker || Date.now() >= expiresAt) return
-            try {
-              if (button) button.click()
-              else if (typeof form.requestSubmit === 'function') form.requestSubmit()
-              else form.submit()
-            } catch (e) { /* the worker sees no navigation and retries */ }
-          }, 0)
-        }, 400 + Math.random() * 800)
-        return
-      }
-      const ch = query[i++]
-      key('keydown', ch)
-      setValue(input.value + ch)
-      input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: ch }))
-      key('keyup', ch)
-      setTimeout(next, 70 + Math.random() * 170 + (Math.random() < 0.08 ? 200 + Math.random() * 400 : 0))
-    }
-    next()
-  })
-}
 
 // Clicks the camera ("search using an image") in the top frame. Gingerbread's
 // live-tuned finder: stable ids first, then whole label phrases (a bare

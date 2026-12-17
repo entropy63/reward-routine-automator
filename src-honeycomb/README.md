@@ -29,6 +29,23 @@ codebase. The older folders are left untouched.
 optional query sources; Chrome asks for those sites only when you turn the
 source on.
 
+**Searches that survive a covered window.** Typing is paced by the service
+worker, one key at a time with human jitter, instead of by timers inside the
+page. Chrome throttles hidden pages, and the routine's window is usually
+covered, so page-side timers used to stall; the worker's are not throttled.
+The first search of each batch goes through Bing's results address, the rest
+are typed into the results page's own box, and a search whose box is missing
+falls back to the address. Stop takes effect between two keys. Automatic mode
+also learns how many points one search earns on your account and sizes the
+next batch from it. Background rounds end with a cheap read of the search
+points, so they stop once the cap is reached, and stay quiet during quiet
+hours (23:00 to 07:00 by default).
+
+**Page reads that survive a covered window.** The stats read, claim, tile
+opening and image upload are polled by the worker too. The page selectors and
+press logic are Gingerbread's, and a test compares Honeycomb's output with
+Gingerbread 6.11.0's on every saved Rewards page.
+
 **Not detectable by websites.** No page is listed in
 `web_accessible_resources` and there is no content script in the page's main
 world, so a site cannot probe for the extension. Only the extension's own
@@ -48,11 +65,16 @@ points, runs just the missing searches, re-checks, and stops when the cap is
 reached or the points stop moving. Steps already done today are skipped. A
 final check retries steps that are provably unfinished, at most twice.
 
+**Tabs stay put.** The routine's tabs are muted and protected from Memory
+Saver, a leftover routine window is closed when the worker restarts, and
+closing the routine window stops the run.
+
 **One engine, one Stop.** One run at a time, with one Stop button that every
 step and every page script obeys.
 
-**No framework.** Plain TypeScript bundled by esbuild. The worker is about
-77 KB and the popup about 17 KB.
+**No framework.** Plain TypeScript bundled by esbuild, with a honey and brown
+look, a comb of hexagons that fill as each step progresses, light and dark
+themes, and keyboard focus and screen-reader support throughout.
 
 ### Kept
 
@@ -61,7 +83,8 @@ drawn locally, no image sites), automatic and fixed searches, run on browser
 start with a cancellable notification, daily scheduled run, evening nudge,
 the prowl (small background search rounds, skipped once the search cap is
 reached), points history chart, points goal, activity log, backup and
-restore of settings, light and dark themes.
+restore of settings, Random facts as an optional query source, the toolbar
+badge, Alt+Shift+R to run and Alt+Shift+X to stop, light and dark themes.
 
 ### Removed on purpose
 
@@ -90,12 +113,18 @@ dashboard layout editor; the picsum, thecatapi and uselessfacts sites.
   `HONEYCOMB_CAPTURES` at a folder holding `dash.html`, `dashboard.html`,
   `html2.html`, `account2-dashboard.html` and `account2-earn.html`
   (the local `.claude/html-references` folder). Without it they are skipped.
-- `browser-checks/` need Chrome and `playwright-core`
-  (`CHROME_PATH` overrides `/usr/bin/google-chrome`):
-  - `node browser-checks/smoke.mjs`: popup, dashboard, settings, run and stop, websites blocked.
-  - `node browser-checks/e2e.mjs <captures folder>`: the full routine against saved pages.
-  - `node browser-checks/e2e-search.mjs 3`: the automatic search loop.
-  - `node browser-checks/resume.mjs`: kills the worker mid-run and checks it resumes.
+- `browser-checks/` need Chrome and `playwright-core` (`CHROME_PATH` overrides
+  `/usr/bin/google-chrome`; `HONEYCOMB_OUT` sets where screenshots go). Run
+  `npm run build` first, then any of:
+  - `smoke.mjs`: popup, dashboard, run and stop, settings persist, websites blocked.
+  - `features.mjs`: address-bar fallback, badge, closing the window stops the run, backup.
+  - `resume.mjs`: kills the worker mid-run and checks it resumes.
+  - `e2e.mjs <captures folder>`: the full routine against saved pages.
+  - `rel-rewards.mjs`: a live-like fake Rewards page, normal, hidden and stopped.
+  - `e2e-search.mjs 3` and `e2e-search.mjs 1`: the automatic loop at 3 and 1 points a search.
+  - `search-hidden.mjs`: typing in a throttled, hidden page at a human pace.
+  - `search-stop.mjs`, `search-prowl.mjs`: Stop between keys; background rounds.
+  - `ui-screens.mjs`, `ui-icons.mjs`: screenshots (made-up data) and icon rendering.
 
 ## Not yet verified
 
