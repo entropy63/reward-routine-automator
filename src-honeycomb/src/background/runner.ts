@@ -11,17 +11,24 @@ import { localDayKey, stepSkipReason } from '../core/verdicts.ts'
 import { recoverySteps, routineQueue } from '../core/plan.ts'
 import { nextProwlAt } from '../core/schedule.ts'
 import { log } from './log.ts'
-import { closeWorkspace } from './workspace.ts'
+import { closeWorkspace, onWorkspaceClosedByUser } from './workspace.ts'
 import { friendlyError } from './inject.ts'
 import { STEPS, Stopped, lastStats, type StepContext } from './steps.ts'
 import { readStats } from './stats.ts'
 import { notifyFinished } from './notify.ts'
+import { showBadge } from './badge.ts'
 
 let controller: AbortController | null = null
 let running: Promise<void> | null = null
 let keepAlive: ReturnType<typeof setInterval> | null = null
 
 const STALE_HEARTBEAT_MS = 90_000
+
+onWorkspaceClosedByUser(() => {
+  if (!running || controller?.signal.aborted) return
+  void log('warn', 'The routine window was closed, so the run stopped.', 'routine')
+  controller?.abort()
+})
 
 export function isRunning(): boolean {
   return running != null
@@ -32,6 +39,7 @@ export async function currentJob(): Promise<Job | null> {
 }
 
 async function saveJob(job: Job | null): Promise<void> {
+  showBadge(job)
   await setLocal(KEYS.job, job)
 }
 

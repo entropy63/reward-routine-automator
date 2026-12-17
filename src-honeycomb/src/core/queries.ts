@@ -75,6 +75,18 @@ export function parseTrendTitles(xml: string): string[] {
   return [...new Set(titles)]
 }
 
+// The results URL Bing's own box submits to.
+export function bingSearchUrl(query: string): string {
+  return `https://www.bing.com/search?q=${encodeURIComponent(trimQuery(query))}&form=QBLH`
+}
+
+// Google Trends geos, rotated by day so one feed is not fetched every time.
+export const TREND_GEOS = ['US', 'GB', 'CA', 'AU'] as const
+export function trendGeo(day: Date = new Date()): string {
+  const n = Math.floor(day.getTime() / 86_400_000)
+  return TREND_GEOS[((n % TREND_GEOS.length) + TREND_GEOS.length) % TREND_GEOS.length]
+}
+
 export function queryKey(query: string): string {
   return trimQuery(query).toLowerCase()
 }

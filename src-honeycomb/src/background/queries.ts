@@ -6,7 +6,7 @@ import type { QuerySourceId } from '../shared/settings.ts'
 import { QUERY_SOURCE_ORIGINS } from '../shared/settings.ts'
 import { KEYS, getLocal, setLocal } from '../shared/storage.ts'
 import {
-  firstFresh, localQuery, parseBingSuggest, parseTrendTitles, parseWikipedia, rememberQuery, seedTopic,
+  firstFresh, localQuery, parseBingSuggest, parseTrendTitles, parseWikipedia, rememberQuery, seedTopic, trendGeo,
 } from '../core/queries.ts'
 
 export interface Picked {
@@ -28,7 +28,7 @@ async function fetchText(url: string, timeoutMs = 6000): Promise<string> {
   }
 }
 
-let trendsCache: { at: number; titles: string[] } | null = null
+let trendsCache: { at: number; geo: string; titles: string[] } | null = null
 
 async function candidates(source: QuerySourceId): Promise<string[]> {
   switch (source) {
@@ -42,8 +42,11 @@ async function candidates(source: QuerySourceId): Promise<string[]> {
       return title ? [title] : []
     }
     case 'trends': {
-      if (!trendsCache || Date.now() - trendsCache.at > 3 * 3600_000) {
-        trendsCache = { at: Date.now(), titles: parseTrendTitles(await fetchText('https://trends.google.com/trending/rss?geo=US')) }
+      const geo = trendGeo()
+      if (!trendsCache || trendsCache.geo !== geo || Date.now() - trendsCache.at > 3 * 3600_000) {
+        const titles = parseTrendTitles(await fetchText(`https://trends.google.com/trending/rss?geo=${geo}`))
+        if (!titles.length) throw new Error('no trending titles')
+        trendsCache = { at: Date.now(), geo, titles }
       }
       return shuffle([...trendsCache.titles])
     }

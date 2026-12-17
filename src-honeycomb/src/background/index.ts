@@ -120,6 +120,16 @@ chrome.notifications.onButtonClicked.addListener(async (id, button) => {
   }
 })
 
+// Keyboard shortcuts (chrome://extensions/shortcuts to change them).
+chrome.commands.onCommand.addListener(async (name) => {
+  await ready
+  if (name === 'run-routine') {
+    if (!(await startJob({ trigger: 'manual' }))) await log('info', 'A run is already in progress.', 'routine')
+  } else if (name === 'stop-run') {
+    await stopJob()
+  }
+})
+
 chrome.notifications.onClicked.addListener((id) => {
   clearNotification(id)
   if (id === NOTE.finished || id === NOTE.nudge) chrome.runtime.openOptionsPage()

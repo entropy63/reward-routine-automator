@@ -12,6 +12,7 @@ import { friendlyError, inject, injectAllFrames, injectFrame, StepError } from '
 import { describeRead, readStats, REWARDS_DASHBOARD, REWARDS_EARN } from './stats.ts'
 import { closeSpawnedTabs, existingWorkTab, sleep, spawnedCount, tabUrl, waitForLoad, workTab } from './workspace.ts'
 import { nextQuery, prefetchQuery, rememberSubmitted } from './queries.ts'
+import { bingSearchUrl } from '../core/queries.ts'
 import { randomImage } from './image.ts'
 
 export interface StepContext {
@@ -157,6 +158,7 @@ async function searchStep(ctx: StepContext): Promise<StepOutcome> {
     await ctx.save()
   }
   const progress = job.search
+  addressSearches = 0
   prefetchQuery(settings.querySources)
 
   for (;;) {
@@ -193,7 +195,7 @@ async function searchStep(ctx: StepContext): Promise<StepOutcome> {
         await pause(ctx, 4000)
       }
     }
-    if (!auto) return { status: 'done', note: `${progress.submitted} searches` }
+    if (!auto) return { status: 'done', note: `${progress.submitted} searches${viaNote()}` }
 
     // Verify: did the points move? Run only what is still missing.
     await ctx.status('Checking the search points')
@@ -210,9 +212,14 @@ async function searchStep(ctx: StepContext): Promise<StepOutcome> {
       continue
     }
     const status: StepStatus = verdict.reason === 'notCounting' ? 'failed' : 'done'
-    return { status, note: `${progress.submitted} searches, ${verdict.note}` }
+    return { status, note: `${progress.submitted} searches${viaNote()}, ${verdict.note}` }
   }
 }
+
+// Searches this worker sent through the results URL instead of the box,
+// reported in the step's note so a changed Bing layout shows up in the log.
+let addressSearches = 0
+const viaNote = (): string => (addressSearches ? ` (${addressSearches} via the address bar)` : '')
 
 async function oneSearch(ctx: StepContext): Promise<boolean> {
   let tabId = await existingWorkTab(['bing.com'])
@@ -225,8 +232,16 @@ async function oneSearch(ctx: StepContext): Promise<boolean> {
   const picked = await nextQuery(ctx.settings.querySources)
   checkpoint(ctx)
   const query = picked.query
-  const typed = await inject(tabId, typeSearch, [query, Date.now() + 60000], 70000)
-  if (!typed?.ok) throw new StepError(typed?.reason || 'typing failed')
+  const typed = await inject(tabId, typeSearch, [query, Date.now() + 60000], 70000).catch(() => null)
+  checkpoint(ctx)
+  let via = 'typed'
+  if (!typed?.ok) {
+    // Bing sometimes hides its box (a consent banner, a new layout, a page
+    // that never hydrated). Loading the results URL is the same search, the
+    // way the address bar would send it.
+    via = 'address'
+    await chrome.tabs.update(tabId, { url: bingSearchUrl(query), active: true })
+  }
   // Confirm the submission by its results page.
   const want = query.trim().toLowerCase()
   const until = Date.now() + 12000
@@ -237,6 +252,7 @@ async function oneSearch(ctx: StepContext): Promise<boolean> {
         (now.searchParams.get('q') || '').trim().toLowerCase() === want) {
       await rememberSubmitted(query)
       await waitForLoad(tabId, 20000)
+      if (via === 'address') addressSearches++
       return true
     }
     await sleep(250)

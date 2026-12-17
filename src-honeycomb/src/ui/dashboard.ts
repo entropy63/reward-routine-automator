@@ -10,6 +10,7 @@ import type { HistoryPoint, Job, LogEntry, Stats } from '../shared/storage.ts'
 import { KEYS, getLocal } from '../shared/storage.ts'
 import { send, type Command } from '../shared/messages.ts'
 import { dailyGains } from '../core/history.ts'
+import { backupFileName, makeBackup, readBackup } from '../core/backup.ts'
 import { applyTheme, h, mount, watchStorage } from './dom.ts'
 import { balanceCard, planCard, progressCard } from './today.ts'
 
@@ -221,7 +222,7 @@ async function renderSettings(): Promise<void> {
 
     h('section', { class: 'card' },
       h('h2', null, 'Workspace and look'),
-      field('Where the routine works', select(s.workWindow, [['separate', 'Its own window, closed when done'], ['current', 'Background tabs in my window']], (v) => void save({ workWindow: v }))),
+      field('Where the routine works', select(s.workWindow, [['separate', 'Its own window, closed when done'], ['current', 'A tab in my current window']], (v) => void save({ workWindow: v }))),
       h('div', { class: 'row' },
         field('Points goal', number(s.goalPoints, 0, 10_000_000, (v) => void save({ goalPoints: v })), '0 hides the goal'),
         field('Appearance', select(s.appearance, [['system', 'Follow system'], ['light', 'Light'], ['dark', 'Dark']], (v) => void save({ appearance: v }))),
@@ -232,7 +233,40 @@ async function renderSettings(): Promise<void> {
       h('div', { class: 'chip-row' },
         h('button', { class: 'secondary', onclick: async () => { await chrome.storage.sync.set({ settings: DEFAULT_SETTINGS }); flash('Defaults restored'); await renderSettings() } }, 'Restore default settings'),
         h('button', { class: 'secondary', onclick: () => command({ type: 'resetHistory' }).then(() => flash('History cleared')) }, 'Clear points history'),
-        h('button', { class: 'secondary', onclick: copyDiagnostics }, 'Copy diagnostics'))))
+        h('button', { class: 'secondary', onclick: exportBackup }, 'Export backup'),
+        h('button', { class: 'secondary', onclick: () => importInput.click() }, 'Import backup'),
+        h('button', { class: 'secondary', onclick: copyDiagnostics }, 'Copy diagnostics')),
+      h('p', { class: 'hint' }, 'A backup holds your settings and points history, nothing about your account.')))
+}
+
+// A file input kept outside the re-rendered settings, so a pick survives a re-render.
+const importInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true,
+  onchange: async (e: Event) => {
+    const input = e.target as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    try {
+      const { settings, history } = readBackup(await file.text())
+      await chrome.storage.sync.set({ settings })
+      if (history.length) await chrome.storage.local.set({ [KEYS.history]: history })
+      flash('Backup restored')
+      await renderSettings()
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Could not read that file')
+    }
+  } }) as HTMLInputElement
+document.body.append(importInput)
+
+async function exportBackup(): Promise<void> {
+  const backup = makeBackup(await getSettings(), await getLocal<HistoryPoint[]>(KEYS.history, []), chrome.runtime.getManifest().version)
+  const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
+  const a = h('a', { href: url, download: backupFileName() }) as HTMLAnchorElement
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+  flash('Backup saved to your downloads')
 }
 
 async function copyDiagnostics(): Promise<void> {
