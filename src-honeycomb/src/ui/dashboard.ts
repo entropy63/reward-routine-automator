@@ -104,9 +104,10 @@ function renderBand(): void {
         h('h2', null, 'Welcome to Honeycomb'),
         h('p', null, 'Honeycomb runs your daily Microsoft Rewards routine in this browser profile and does only what today still needs.'),
         h('ol', { class: 'welcome-steps' },
-          h('li', null, h('span', null, 'Sign in to '), h('a', { href: 'https://www.bing.com/', target: '_blank', rel: 'noreferrer' }, 'bing.com'), ' in this browser profile.'),
-          h('li', null, 'Press Run routine. The first run reads your Rewards page, then works through the steps.'),
-          h('li', null, 'Choose when it runs by itself: at browser start, at a set time, or in background rounds. ', h('a', { href: '#settings-start' }, 'Open the settings')))),
+          // One child per item: the list is a grid of number and text.
+          h('li', null, h('span', null, 'Sign in to ', h('a', { href: 'https://www.bing.com/', target: '_blank', rel: 'noreferrer' }, 'bing.com'), ' in this browser profile.')),
+          h('li', null, h('span', null, 'Press Run routine. The first run reads your Rewards page, then works through the steps.')),
+          h('li', null, h('span', null, 'Choose when it runs by itself: at browser start, at a set time, or in background rounds. ', h('a', { href: '#settings-start' }, 'Open the settings'))))),
       todaySlot)
     todaySlot.hidden = true
     return

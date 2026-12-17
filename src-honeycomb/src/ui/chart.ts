@@ -58,20 +58,19 @@ export class HistoryChart {
   private width = 0
   private bars: SVGElement[] = []
   private observer: ResizeObserver
+  private frame: HTMLElement
 
   constructor() {
-    this.el = h('div', { class: 'chart' },
-      this.summary,
-      h('div', {
-        class: 'chart-frame', tabindex: 0, role: 'group',
-        'aria-label': 'Points per day for the last 30 days. Use the left and right arrow keys to read each day.',
-        onkeydown: (e: KeyboardEvent) => this.key(e),
-        onfocus: () => { if (this.selected == null) this.select(this.lastIndex(), true) },
-        onblur: () => this.select(null, false),
-        onpointermove: (e: PointerEvent) => this.pointer(e),
-        onpointerleave: () => { if (document.activeElement !== this.plot.parentElement) this.select(null, false) },
-      }, this.plot, this.tip),
-      this.readout)
+    this.frame = h('div', {
+      class: 'chart-frame', tabindex: 0, role: 'group',
+      'aria-label': 'Points per day for the last 30 days. Use the left and right arrow keys to read each day.',
+      onkeydown: (e: KeyboardEvent) => this.key(e),
+      onfocus: () => { if (this.selected == null) this.select(this.lastIndex(), true) },
+      onblur: () => this.select(null, false),
+      onpointermove: (e: PointerEvent) => this.pointer(e),
+      onpointerleave: () => { if (document.activeElement !== this.frame) this.select(null, false) },
+    }, this.plot, this.tip)
+    this.el = h('div', { class: 'chart' }, this.summary, this.frame, this.readout)
     let frame = 0
     this.observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame)
@@ -87,6 +86,9 @@ export class HistoryChart {
     this.days = chartDays(history)
     const recorded = this.days.filter((d) => d.gain != null)
     const gains = recorded.map((d) => d.gain!).filter((g) => g > 0)
+    // Nothing to draw until two days have a balance: say so instead of
+    // showing an empty, focusable plot.
+    this.frame.hidden = recorded.length === 0
     if (recorded.length < 2) {
       setText(this.summary, 'The chart fills in as the routine reads your balance on different days.')
     } else {
