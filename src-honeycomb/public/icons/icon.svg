@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Honeycomb: a honey comb cell under a magnifying glass. Source for
+       icon32/48/128.png (icon16.svg is the hand-tuned small size). Render
+       with: node browser-checks/ui-icons.mjs -->
+  <defs>
+    <linearGradient id="honey" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffcf4a"/>
+      <stop offset="1" stop-color="#f09a0b"/>
+    </linearGradient>
+  </defs>
+  <path d="M53.61 8Q64 2 74.39 8L107.3 27Q117.69 33 117.69 45L117.69 83Q117.69 95 107.3 101L74.39 120Q64 126 53.61 120L20.7 101Q10.31 95 10.31 83L10.31 45Q10.31 33 20.7 27Z" fill="url(#honey)" stroke="#b86d06" stroke-width="3"/>
+  <path d="M1.39 -8.2Q0 -9 -1.39 -8.2L-6.41 -5.3Q-7.79 -4.5 -7.79 -2.9L-7.79 2.9Q-7.79 4.5 -6.41 5.3L-1.39 8.2Q0 9 1.39 8.2L6.41 5.3Q7.79 4.5 7.79 2.9L7.79 -2.9Q7.79 -4.5 6.41 -5.3Z" transform="translate(56 57) scale(2.75)" fill="#fff4c8" stroke="#3a2306" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M75 77 92 94" stroke="#3a2306" stroke-width="14" stroke-linecap="round"/>
+</svg>

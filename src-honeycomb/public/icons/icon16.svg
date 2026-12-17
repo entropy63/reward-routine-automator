@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- The toolbar size, drawn on its own grid: heavier strokes than icon.svg. -->
+  <defs>
+    <linearGradient id="honey" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffcb40"/>
+      <stop offset="1" stop-color="#f29d0b"/>
+    </linearGradient>
+  </defs>
+  <path d="M6.79 1Q8 0.3 9.21 1L13.46 3.45Q14.67 4.15 14.67 5.55L14.67 10.45Q14.67 11.85 13.46 12.55L9.21 15Q8 15.7 6.79 15L2.54 12.55Q1.33 11.85 1.33 10.45L1.33 5.55Q1.33 4.15 2.54 3.45Z" fill="url(#honey)" stroke="#a86206" stroke-width=".7"/>
+  <path d="M6.34 4.2Q6.95 3.85 7.56 4.2L9.12 5.1Q9.72 5.45 9.72 6.15L9.72 7.95Q9.72 8.65 9.12 9L7.56 9.9Q6.95 10.25 6.34 9.9L4.78 9Q4.18 8.65 4.18 7.95L4.18 6.15Q4.18 5.45 4.78 5.1Z" fill="#fff4c8" stroke="#3a2306" stroke-width="1.55" stroke-linejoin="round"/>
+  <path d="M9.25 9.35 11.35 11.45" stroke="#3a2306" stroke-width="2.1" stroke-linecap="round"/>
+</svg>
