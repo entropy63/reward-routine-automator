@@ -257,12 +257,21 @@ export function readStatsStep(runId: string, timeoutMs: number, mode: 'cards' | 
     const toggle = disclosure && disclosure.querySelector('[aria-expanded="false"]')
     if (toggle && Date.now() - clicked.ke > 1000) { clicked.ke = Date.now(); press(toggle) }
   }
+  // The flyout waits for the collapsed sections, because once it is open
+  // they no longer open. On the Earn page their data can arrive after the
+  // points card, so it waits up to SECTIONS_WAIT_MS for them to show up
+  // (Gingerbread waited 1 s, which a page whose sections render 1 s after
+  // the card loses: every streak value and the keep-earning counts).
+  const SECTIONS_WAIT_MS = 3000
   function disclosuresSettled() {
-    if (mode === 'search' || clicked.streaks) return true
+    if (mode === 'search') return true
+    const waited = Date.now() - startedAt > SECTIONS_WAIT_MS
+    if (mode === 'streaks' && !clicked.ke && !keHeading() && !waited) return false
+    if (clicked.streaks) return true
     const toggles = streakToggles()
     if (toggles.some((el) => el.getAttribute('aria-expanded') !== 'false')) return true
     if (toggles.length) return false
-    return mode !== 'streaks' || Date.now() - startedAt > 1000
+    return mode !== 'streaks' || waited
   }
   function expandPointsFlyout() {
     if (!disclosuresSettled()) return
