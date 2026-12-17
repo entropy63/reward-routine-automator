@@ -1,7 +1,17 @@
 // The run engine. One job at a time, persisted after every step and every
-// search, so a worker that Chrome suspends mid-run resumes where it stopped
-// (the minute alarm notices a stale heartbeat). While a job runs, a cheap
-// extension API call every 20 s keeps the worker alive.
+// search, so a run survives Chrome stopping the worker mid-run.
+//
+// An extension has a single service worker instance, so a persisted job that
+// no runner in this worker owns was left behind by a worker that Chrome
+// stopped (or that crashed). The first thing any wake does is resume it, or
+// drop it when the browser restarted since, it is too old, or it keeps being
+// interrupted (core/jobs.ts). Start, resume and stop run one at a time, so
+// two wakes can never start two runners on the same job.
+//
+// While a job runs, a cheap extension API call every 20 s keeps the worker
+// alive, and a watchdog ends a run that has shown no sign of life for 10
+// minutes. Stop, closing the routine window and the watchdog end the run at
+// once; a step still unwinding can no longer save the job or open tabs.
 
 import type { StepId } from '../shared/settings.ts'
 import { STEP_LABEL, getSettings } from '../shared/settings.ts'
@@ -10,25 +20,63 @@ import { EMPTY_SCHEDULE, KEYS, getLocal, setLocal } from '../shared/storage.ts'
 import { localDayKey, stepSkipReason } from '../core/verdicts.ts'
 import { recoverySteps, routineQueue } from '../core/plan.ts'
 import { nextProwlAt } from '../core/schedule.ts'
+import { DROP_NOTE, isStuck, resumeVerdict, STUCK_AFTER_MS } from '../core/jobs.ts'
 import { log } from './log.ts'
-import { closeWorkspace, onWorkspaceClosedByUser } from './workspace.ts'
+import { closeWorkspace, hasWorkspace, onWorkspaceClosedByUser, setWorkspaceOpen } from './workspace.ts'
 import { friendlyError } from './inject.ts'
 import { STEPS, Stopped, lastStats, type StepContext } from './steps.ts'
 import { readStats } from './stats.ts'
 import { notifyFinished } from './notify.ts'
 import { showBadge } from './badge.ts'
 
+// What the engine keeps on a job besides the shared shape.
+type RunJob = Job & {
+  session?: string | null // the browser session that started it
+  resumes?: number // times a new worker picked it up
+  recoveryOpen?: number | null // open steps at the last recovery round
+}
+
+type EndReason = 'stopped' | 'closed' | 'stuck'
+type Outcome = 'finished' | 'aborted' | 'stopped' | 'crashed'
+
 let controller: AbortController | null = null
 let running: Promise<void> | null = null
 let keepAlive: ReturnType<typeof setInterval> | null = null
-
-const STALE_HEARTBEAT_MS = 90_000
+let endReason: EndReason | null = null
+let lastSignOfLife = 0
 
 onWorkspaceClosedByUser(() => {
   if (!running || controller?.signal.aborted) return
   void log('warn', 'The routine window was closed, so the run stopped.', 'routine')
-  controller?.abort()
+  endRun('closed')
 })
+
+// One start, resume or stop at a time.
+let turn: Promise<unknown> = Promise.resolve()
+function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+  const next = turn.then(fn, fn)
+  turn = next.catch(() => {})
+  return next
+}
+
+// A random id kept in session storage: it survives the worker being stopped
+// and is new after the browser (or the extension) restarts.
+const SESSION_KEY = 'browserSession'
+let session: Promise<string | null> | null = null
+export function browserSession(): Promise<string | null> {
+  session ??= (async () => {
+    try {
+      const got = (await chrome.storage.session.get(SESSION_KEY))[SESSION_KEY]
+      if (typeof got === 'string' && got) return got
+      const id = crypto.randomUUID()
+      await chrome.storage.session.set({ [SESSION_KEY]: id })
+      return id
+    } catch {
+      return null // unknown: never a reason to drop a run
+    }
+  })()
+  return session
+}
 
 export function isRunning(): boolean {
   return running != null
@@ -58,110 +106,174 @@ export interface StartOptions {
   searchCount?: number
 }
 
-// Starts a job unless one is already running. Returns false when busy.
-export async function startJob(opts: StartOptions): Promise<boolean> {
-  if (running || (await liveJobElsewhere())) return false
-  const settings = await getSettings()
-  const queue = opts.steps ?? routineQueue(settings)
-  if (!queue.length) {
-    await log('warn', 'Nothing to run: every step is turned off.', 'routine')
-    return false
-  }
-  const job: Job = {
-    id: crypto.randomUUID(),
-    trigger: opts.trigger,
-    force: opts.force === true,
-    queue: [...queue],
-    current: null,
-    search: null,
-    searchCountOverride: opts.searchCount ?? null,
-    recoveryRound: 0,
-    results: [],
-    startedAt: Date.now(),
-    heartbeatAt: Date.now(),
-    status: 'Starting',
-  }
-  await saveJob(job)
-  const what = opts.steps ? queue.map((s) => STEP_LABEL[s]).join(', ') : 'the routine'
-  await log('info', `Started ${what} (${opts.trigger}).`, 'routine')
-  launch(job)
-  return true
+// 'busy': a run is in progress. 'empty': every step is turned off.
+export type StartResult = 'started' | 'busy' | 'empty'
+
+export function startJob(opts: StartOptions): Promise<StartResult> {
+  return exclusive(async () => {
+    if (running) return 'busy'
+    const settings = await getSettings()
+    const queue = opts.steps ?? routineQueue(settings)
+    if (!queue.length) {
+      await log('warn', 'Nothing to run: every step is turned off.', 'routine')
+      return 'empty'
+    }
+    const job: RunJob = {
+      id: crypto.randomUUID(),
+      trigger: opts.trigger,
+      force: opts.force === true,
+      queue: [...queue],
+      current: null,
+      search: null,
+      searchCountOverride: opts.searchCount ?? null,
+      recoveryRound: 0,
+      results: [],
+      startedAt: Date.now(),
+      heartbeatAt: Date.now(),
+      status: 'Starting',
+      session: await browserSession(),
+      resumes: 0,
+      recoveryOpen: null,
+    }
+    await saveJob(job)
+    const what = opts.steps ? queue.map((s) => STEP_LABEL[s]).join(', ') : 'the routine'
+    await log('info', `Started ${what} (${opts.trigger}).`, 'routine')
+    launch(job)
+    return 'started'
+  })
 }
 
-// A persisted job whose heartbeat is fresh belongs to a live runner (possibly
-// a previous worker instance that has not been suspended yet).
-async function liveJobElsewhere(): Promise<boolean> {
-  const job = await currentJob()
-  return !!job && Date.now() - job.heartbeatAt < STALE_HEARTBEAT_MS
+// Called on every wake (worker start, the minute alarm, browser start):
+// picks up a run a stopped worker left behind, or drops it with a reason.
+export function resumeIfStale(): Promise<void> {
+  return exclusive(async () => {
+    if (running) return
+    const job = (await currentJob()) as RunJob | null
+    if (!job) {
+      // No run, yet a routine window from this browser session is still
+      // open (its worker stopped between steps): close it.
+      if (hasWorkspace()) await closeWorkspace()
+      return
+    }
+    const verdict = resumeVerdict(job, Date.now(), await browserSession())
+    if (verdict === 'none') return
+    if (verdict !== 'resume') {
+      await log('warn', DROP_NOTE[verdict], 'routine')
+      await setLocal(KEYS.lastJob, { ...job, current: null, status: 'Interrupted', heartbeatAt: Date.now() })
+      await saveJob(null)
+      await closeWorkspace()
+      return
+    }
+    if (job.current) job.queue.unshift(job.current)
+    job.current = null
+    job.resumes = (job.resumes ?? 0) + 1
+    await log('info', 'Resuming the run after the browser paused the extension.', 'routine')
+    launch(job)
+  })
 }
 
-// Called from the minute alarm and on worker start: resumes an interrupted job.
-export async function resumeIfStale(): Promise<void> {
-  if (running) return
-  const job = await currentJob()
-  if (!job) return
-  const age = Date.now() - job.heartbeatAt
-  if (age < STALE_HEARTBEAT_MS) return
-  if (age > 30 * 60_000) {
-    await log('warn', 'An interrupted run was too old to resume and was dropped.', 'routine')
-    await saveJob(null)
-    return
-  }
-  if (job.current) job.queue.unshift(job.current)
-  job.current = null
-  await log('info', 'Resuming the run after the browser paused the extension.', 'routine')
-  launch(job)
+export function stopJob(): Promise<void> {
+  return exclusive(async () => {
+    if (running) {
+      // The runner ends at once and does the bookkeeping itself.
+      endRun('stopped')
+      await closeWorkspace()
+      return
+    }
+    // No runner in this worker: a job left behind is cleared here.
+    const job = await currentJob()
+    await closeWorkspace()
+    if (job) {
+      await setLocal(KEYS.lastJob, { ...job, current: null, status: 'Stopped', heartbeatAt: Date.now() })
+      await saveJob(null)
+      await log('warn', 'Stopped.', 'routine')
+    }
+  })
 }
 
-export async function stopJob(): Promise<void> {
-  const job = await currentJob()
-  controller?.abort()
-  await closeWorkspace()
-  if (!running && job) {
-    // No live runner in this worker: finish the bookkeeping here.
-    await saveJob(null)
-    await log('warn', 'Stopped.', 'routine')
-  }
+function endRun(reason: EndReason): void {
+  if (!controller || controller.signal.aborted) return
+  endReason = reason
+  setWorkspaceOpen(false) // nothing may open routine tabs from here on
+  controller.abort()
 }
 
-function launch(job: Job): void {
-  controller = new AbortController()
-  const signal = controller.signal
-  keepAlive = setInterval(() => void chrome.runtime.getPlatformInfo(), 20_000)
-  running = execute(job, signal)
-    .catch((e) => log('error', `Run crashed: ${e instanceof Error ? e.message : e}`, 'routine'))
+function launch(job: RunJob): void {
+  const ctl = new AbortController()
+  controller = ctl
+  endReason = null
+  lastSignOfLife = Date.now()
+  setWorkspaceOpen(true)
+  keepAlive = setInterval(() => {
+    void chrome.runtime.getPlatformInfo().catch(() => {})
+    if (!ctl.signal.aborted && isStuck(lastSignOfLife, Date.now())) {
+      void log('error', `The run showed no progress for ${STUCK_AFTER_MS / 60_000} minutes and was ended.`, 'routine')
+      endRun('stuck')
+      void closeWorkspace()
+    }
+  }, 20_000)
+  running = execute(job, ctl.signal)
+    .catch(async (e) => {
+      // Only the bookkeeping itself can land here (storage failing).
+      console.error('run bookkeeping failed', e)
+      await saveJob(null).catch(() => {})
+    })
     .finally(() => {
       if (keepAlive) clearInterval(keepAlive)
       keepAlive = null
       running = null
       controller = null
+      setWorkspaceOpen(false)
     })
 }
 
-async function execute(job: Job, signal: AbortSignal): Promise<void> {
+// Resolves with the work, or rejects with Stopped the moment the run ends.
+// The work keeps unwinding on its own; its late result is ignored.
+function untilEnded<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  work.catch(() => {})
+  if (signal.aborted) return Promise.reject(new Stopped('stopped'))
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new Stopped('stopped'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+  })
+}
+
+async function execute(job: RunJob, signal: AbortSignal): Promise<void> {
   const settings = await getSettings()
+  // Once the run has ended, a step still unwinding must not write the job
+  // back: saving throws Stopped instead.
+  const ended = () => {
+    if (signal.aborted) throw new Stopped('stopped')
+  }
   const ctx: StepContext = {
     job,
     settings,
     signal,
+    alive: () => {
+      lastSignOfLife = Date.now()
+    },
     status: async (text) => {
+      ended()
+      lastSignOfLife = Date.now()
       job.status = text
       job.heartbeatAt = Date.now()
       await saveJob(job)
     },
     save: async () => {
+      ended()
+      lastSignOfLife = Date.now()
       job.heartbeatAt = Date.now()
       await saveJob(job)
     },
   }
-  let recoveryOpen: number | null = null
-  let stopped = false
-  let aborted = false
+  let outcome: Outcome = 'finished'
+  let crash: unknown = null
 
   try {
     for (;;) {
       while (job.queue.length) {
-        if (signal.aborted) throw new Stopped('stopped')
+        ended()
         const step = job.queue.shift()!
         job.current = step
         if (step !== 'search') job.search = null
@@ -173,7 +285,7 @@ async function execute(job: Job, signal: AbortSignal): Promise<void> {
           result = { step, status: 'skipped', note: skip, at: Date.now() }
         } else {
           try {
-            const outcome = await STEPS[step](ctx)
+            const outcome = await untilEnded(STEPS[step](ctx), signal)
             result = { step, ...outcome, at: Date.now() }
           } catch (e) {
             if (e instanceof Stopped || signal.aborted) throw e
@@ -192,42 +304,59 @@ async function execute(job: Job, signal: AbortSignal): Promise<void> {
         // Without a readable account (signed out, offline, Rewards down) every
         // later step would fail the same way; stop and say why instead.
         if (step === 'stats' && result.status === 'failed' && !job.force) {
-          aborted = true
+          outcome = 'aborted'
           for (const rest of job.queue) job.results.push({ step: rest, status: 'skipped', note: 'Rewards could not be read', at: Date.now() })
           job.queue = []
           await log('warn', 'Stopped early: Rewards could not be read. Check that this browser profile is signed in to bing.com.', 'routine')
         }
       }
-      if (aborted) break
+      if (outcome === 'aborted') break
 
       // Recovery: a full routine re-reads the account once at the end and
       // retries enabled steps that are provably unfinished.
       if (job.trigger === 'prowl' || job.force || !settings.steps.stats) break
       await ctx.status('Final check of today\'s progress')
-      const stats = await readStats('full', settings.workWindow)
-      const retry = recoverySteps(settings, stats, job.recoveryRound, recoveryOpen)
+      let stats
+      try {
+        stats = await untilEnded(readStats('full', settings.workWindow), signal)
+      } catch (e) {
+        if (e instanceof Stopped || signal.aborted) throw e
+        await log('warn', `Final check failed: ${friendlyError(e)}`, 'routine')
+        break
+      }
+      const retry = recoverySteps(settings, stats, job.recoveryRound, job.recoveryOpen ?? null)
       if (!retry.length) break
-      recoveryOpen = retry.length
+      job.recoveryOpen = retry.length
       job.recoveryRound++
       job.queue = retry
       await log('info', `Recovery round ${job.recoveryRound}: retrying ${retry.map((s) => STEP_LABEL[s]).join(', ')}.`, 'routine')
     }
   } catch (e) {
-    if (!(e instanceof Stopped) && !signal.aborted) throw e
-    stopped = true
-    if (job.current) job.results.push({ step: job.current, status: 'stopped', note: 'stopped', at: Date.now() })
+    if (e instanceof Stopped || signal.aborted) {
+      outcome = 'stopped'
+      if (job.current) job.results.push({ step: job.current, status: 'stopped', note: 'stopped', at: Date.now() })
+    } else {
+      // A bug or a browser API failing: end the run cleanly instead of
+      // leaving it persisted (and "running") with no runner.
+      outcome = 'crashed'
+      crash = e
+      console.error('run crashed', e)
+      if (job.current) job.results.push({ step: job.current, status: 'failed', note: friendlyError(e), at: Date.now() })
+    }
   } finally {
+    setWorkspaceOpen(false)
     await closeWorkspace()
   }
 
-  await finish(job, stopped, aborted)
+  await finish(job, outcome, crash)
 }
 
-async function finish(job: Job, stopped: boolean, aborted: boolean): Promise<void> {
-  const today = localDayKey()
+const STATUS: Record<Outcome, string> = { finished: 'Finished', aborted: 'Finished', stopped: 'Stopped', crashed: 'Crashed' }
+
+async function finish(job: RunJob, outcome: Outcome, crash: unknown): Promise<void> {
   const fullRoutine = !job.force && job.trigger !== 'prowl'
   const patch: Partial<ScheduleState> = {}
-  if (!stopped && !aborted && fullRoutine) patch.lastRunDay = today
+  if (outcome === 'finished' && fullRoutine) patch.lastRunDay = localDayKey()
   if (job.trigger === 'prowl') {
     const settings = await getSettings()
     patch.nextProwlAt = settings.prowlEnabled ? nextProwlAt(settings, Date.now()) : null
@@ -235,12 +364,20 @@ async function finish(job: Job, stopped: boolean, aborted: boolean): Promise<voi
   if (Object.keys(patch).length) await patchSchedule(patch)
 
   job.current = null
-  job.status = stopped ? 'Stopped' : 'Finished'
+  job.status = endReason === 'stuck' ? 'Ended' : STATUS[outcome]
   await setLocal(KEYS.lastJob, { ...job, heartbeatAt: Date.now() })
   await saveJob(null)
   const failed = job.results.filter((r) => r.status === 'failed').length
-  await log(stopped ? 'warn' : failed ? 'warn' : 'ok',
-    stopped ? 'Stopped.' : `Finished in ${Math.round((Date.now() - job.startedAt) / 60000)} min${failed ? `, ${failed} step(s) failed` : ''}.`,
-    'routine')
-  if (!stopped && job.trigger !== 'prowl') await notifyFinished(job, await lastStats())
+  const minutes = Math.round((Date.now() - job.startedAt) / 60000)
+  if (outcome === 'stopped') {
+    // The watchdog and a closed window already said why.
+    if (endReason !== 'stuck' && endReason !== 'closed') await log('warn', 'Stopped.', 'routine')
+  } else if (outcome === 'crashed') {
+    await log('error', `The run ended on an error after ${minutes} min: ${friendlyError(crash)}`, 'routine')
+  } else {
+    await log(failed ? 'warn' : 'ok', `Finished in ${minutes} min${failed ? `, ${failed} step(s) failed` : ''}.`, 'routine')
+  }
+  // The summary is for the daily routine; single steps pressed by hand and
+  // prowl rounds finish quietly.
+  if (fullRoutine && outcome !== 'stopped') await notifyFinished(job, await lastStats())
 }

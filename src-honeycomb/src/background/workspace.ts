@@ -32,6 +32,15 @@ interface Space {
 let space: Space | null = null
 let onUserClosed: (() => void) | null = null
 
+// Open while a run may use the workspace. The runner closes it the moment a
+// run ends (Stop, the window closed, a stuck run), so a step that is still
+// unwinding cannot open a new routine window or tab after the cleanup.
+let open = false
+export function setWorkspaceOpen(value: boolean): void {
+  open = value
+}
+const closedError = () => new Error('the run was stopped')
+
 // Called when the person closes the routine's own window (or its work tab)
 // while it is in use. The runner treats that as Stop.
 export function onWorkspaceClosedByUser(handler: () => void): void {
@@ -80,6 +89,7 @@ async function tabAlive(tabId: number): Promise<boolean> {
 }
 
 export async function workTab(url: string, mode: WorkWindow): Promise<number> {
+  if (!open) throw closedError()
   if (space && (await tabAlive(space.tabId))) {
     await chrome.tabs.update(space.tabId, { url, active: true })
     return space.tabId
@@ -90,6 +100,11 @@ export async function workTab(url: string, mode: WorkWindow): Promise<number> {
     try {
       const win = await chrome.windows.create({ url, focused: false, type: 'normal', width: 1280, height: 900 })
       const tabId = win?.tabs?.[0]?.id
+      if (win?.id != null && !open) {
+        // The run ended while the window was opening.
+        await chrome.windows.remove(win.id).catch(() => {})
+        throw closedError()
+      }
       if (win?.id != null && tabId != null) {
         space = { mode, windowId: win.id, tabId, extraTabs: new Set(), ownsWindow: true }
         await persist()
@@ -97,6 +112,7 @@ export async function workTab(url: string, mode: WorkWindow): Promise<number> {
         return tabId
       }
     } catch (e) {
+      if (!open) throw e
       console.warn('separate window failed, using the current window', e)
     }
   }
@@ -104,6 +120,10 @@ export async function workTab(url: string, mode: WorkWindow): Promise<number> {
   if (last.id == null) throw new Error('No browser window is open')
   const tab = await chrome.tabs.create({ windowId: last.id, url, active: true })
   if (tab.id == null) throw new Error('Could not open a tab')
+  if (!open) {
+    await chrome.tabs.remove(tab.id).catch(() => {})
+    throw closedError()
+  }
   space = { mode: 'current', windowId: last.id, tabId: tab.id, extraTabs: new Set(), ownsWindow: false }
   await persist()
   await protect(tab.id)

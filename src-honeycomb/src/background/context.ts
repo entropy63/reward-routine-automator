@@ -11,6 +11,8 @@ export interface StepContext {
   signal: AbortSignal
   status(text: string): Promise<void>
   save(): Promise<void>
+  // Tells the runner's watchdog the step is still making its way.
+  alive?(): void
 }
 
 export interface StepOutcome {
@@ -21,6 +23,7 @@ export interface StepOutcome {
 export class Stopped extends Error {}
 
 export function checkpoint(ctx: StepContext): void {
+  ctx.alive?.()
   if (ctx.signal.aborted) throw new Stopped('stopped')
 }
 

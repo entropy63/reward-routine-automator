@@ -8,7 +8,7 @@ import { dueWork, nextProwlAt, prowlSearchCount } from '../core/schedule.ts'
 import { localDayKey, stepSkipReason } from '../core/verdicts.ts'
 import { clearLog, log } from './log.ts'
 import { restoreWorkspace, watchSpawnedTabs } from './workspace.ts'
-import { getSchedule, isRunning, patchSchedule, resumeIfStale, startJob, stopJob } from './runner.ts'
+import { getSchedule, isRunning, patchSchedule, resumeIfStale, startJob, stopJob, type StartResult } from './runner.ts'
 import { NOTE, clearNotification, notifyNudge, notifyStartupPending } from './notify.ts'
 import { lastStats } from './steps.ts'
 
@@ -16,14 +16,26 @@ const TICK = 'tick'
 const STARTUP = 'startup'
 const NUDGE_LATER = 'nudge-later'
 
-const ready = restoreWorkspace().catch(() => {})
 watchSpawnedTabs()
 // Any wake of the worker (an alarm, a message, a tab event) is a chance to
-// pick up a run that a previous worker instance left unfinished.
-void ready.then(() => resumeIfStale()).catch(() => {})
+// pick up a run that a previous worker instance left unfinished. Every
+// handler waits for this first, so a new run never races the old one.
+const ready = restoreWorkspace()
+  .catch(() => {})
+  .then(() => resumeIfStale())
+  .catch(() => {})
 
 async function ensureTick(): Promise<void> {
   if (!(await chrome.alarms.get(TICK))) await chrome.alarms.create(TICK, { periodInMinutes: 1 })
+}
+// Alarms can be lost (an update, a profile restore); the minute tick is what
+// every schedule hangs on, so every wake makes sure it exists.
+void ensureTick().catch(() => {})
+
+const BUSY = 'A run is already in progress.'
+function startReply(result: StartResult): CommandReply {
+  if (result === 'started') return { ok: true }
+  return { ok: false, error: result === 'busy' ? BUSY : 'Nothing to run: every step is turned off.' }
 }
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
@@ -39,7 +51,6 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
 chrome.runtime.onStartup.addListener(async () => {
   await ensureTick()
   await ready
-  await resumeIfStale()
   const settings = await getSettings()
   const schedule = await getSchedule()
   if (settings.prowlEnabled && schedule.nextProwlAt == null) {
@@ -66,7 +77,21 @@ async function runPendingStartup(): Promise<void> {
   await patchSchedule({ pendingStartupAt: null })
   await chrome.alarms.clear(STARTUP)
   clearNotification(NOTE.startup)
-  await startJob({ trigger: 'startup' })
+  if ((await startJob({ trigger: 'startup' })) === 'busy') await log('info', `Startup run skipped: ${BUSY.toLowerCase()}`, 'schedule')
+}
+
+// Stop also calls off a startup countdown that has not started its run.
+async function cancelPendingStartup(): Promise<void> {
+  if ((await getSchedule()).pendingStartupAt == null) return
+  await patchSchedule({ pendingStartupAt: null })
+  await chrome.alarms.clear(STARTUP)
+  clearNotification(NOTE.startup)
+  await log('info', 'Startup run cancelled.', 'schedule')
+}
+
+async function stop(): Promise<void> {
+  await cancelPendingStartup()
+  await stopJob()
 }
 
 async function onTick(): Promise<void> {
@@ -79,7 +104,8 @@ async function onTick(): Promise<void> {
   if (due.scheduledRun) {
     await patchSchedule({ lastScheduleDay: localDayKey() })
     await log('info', `Scheduled run (${settings.scheduleTime}).`, 'schedule')
-    await startJob({ trigger: 'schedule' })
+    // Busy (a run started a moment ago): the next tick tries again.
+    if ((await startJob({ trigger: 'schedule' })) === 'busy') await patchSchedule({ lastScheduleDay: schedule.lastScheduleDay })
   }
   if (due.nudge) {
     await patchSchedule({ lastNudgeDay: localDayKey() })
@@ -88,7 +114,7 @@ async function onTick(): Promise<void> {
   if (due.prowl) {
     if (stepSkipReason('search', await lastStats())) {
       await patchSchedule({ nextProwlAt: nextProwlAt(settings, Date.now()) })
-    } else if (!(await startJob({ trigger: 'prowl', steps: ['search'], searchCount: prowlSearchCount() }))) {
+    } else if ((await startJob({ trigger: 'prowl', steps: ['search'], searchCount: prowlSearchCount() })) !== 'started') {
       await patchSchedule({ nextProwlAt: Date.now() + 5 * 60_000 })
     }
   }
@@ -101,12 +127,15 @@ async function onTick(): Promise<void> {
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === TICK) await onTick()
-  else if (alarm.name === STARTUP) await runPendingStartup()
-  else if (alarm.name === NUDGE_LATER) await notifyNudge(await lastStats())
+  else if (alarm.name === STARTUP) {
+    await ready
+    await runPendingStartup()
+  } else if (alarm.name === NUDGE_LATER) await notifyNudge(await lastStats())
 })
 
 chrome.notifications.onButtonClicked.addListener(async (id, button) => {
   clearNotification(id)
+  await ready
   if (id === NOTE.startup) {
     if (button === 0) await runPendingStartup()
     else {
@@ -124,9 +153,9 @@ chrome.notifications.onButtonClicked.addListener(async (id, button) => {
 chrome.commands.onCommand.addListener(async (name) => {
   await ready
   if (name === 'run-routine') {
-    if (!(await startJob({ trigger: 'manual' }))) await log('info', 'A run is already in progress.', 'routine')
+    if ((await startJob({ trigger: 'manual' })) === 'busy') await log('info', BUSY, 'routine')
   } else if (name === 'stop-run') {
-    await stopJob()
+    await stop()
   }
 })
 
@@ -139,17 +168,15 @@ async function handle(command: Command): Promise<CommandReply> {
   await ready
   switch (command.type) {
     case 'runRoutine':
-      return (await startJob({ trigger: 'manual' })) ? { ok: true } : { ok: false, error: 'A run is already in progress.' }
+      return startReply(await startJob({ trigger: 'manual' }))
     case 'runSteps':
-      return (await startJob({ trigger: 'manual', steps: command.steps, force: true }))
-        ? { ok: true }
-        : { ok: false, error: 'A run is already in progress.' }
+      return startReply(await startJob({ trigger: 'manual', steps: command.steps, force: true }))
     case 'stop':
-      await stopJob()
+      await stop()
       return { ok: true }
     case 'refreshStats': {
       if (isRunning()) return { ok: false, error: 'A run is in progress; it reads the stats itself.' }
-      return (await startJob({ trigger: 'manual', steps: ['stats'], force: true })) ? { ok: true } : { ok: false, error: 'Busy.' }
+      return startReply(await startJob({ trigger: 'manual', steps: ['stats'], force: true }))
     }
     case 'clearLog':
       await clearLog()

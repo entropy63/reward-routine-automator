@@ -46,7 +46,8 @@ export function dueWork(settings: Settings, state: ScheduleState, now: Date, job
     state.lastScheduleDay !== today &&
     t >= atTimeToday(settings.scheduleTime, now) &&
     !(settings.oncePerDay && state.lastRunDay === today)
-  const nudge = settings.nudgeEnabled && state.lastNudgeDay !== today && t >= atTimeToday(settings.nudgeTime, now)
+  // The nudge waits for a running job: it would list what that job is doing.
+  const nudge = settings.nudgeEnabled && !jobRunning && state.lastNudgeDay !== today && t >= atTimeToday(settings.nudgeTime, now)
   const prowl = settings.prowlEnabled && !jobRunning && state.nextProwlAt != null && t >= state.nextProwlAt &&
     !inQuietHours(settings, now)
   const startupConfirmed = !jobRunning && state.pendingStartupAt != null && t >= state.pendingStartupAt
