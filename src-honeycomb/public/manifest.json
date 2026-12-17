@@ -16,7 +16,8 @@
   ],
   "optional_host_permissions": [
     "https://en.wikipedia.org/*",
-    "https://trends.google.com/*"
+    "https://trends.google.com/*",
+    "https://uselessfacts.jsph.pl/*"
   ],
   "background": {
     "service_worker": "background.js",

@@ -6,7 +6,7 @@ import type { QuerySourceId } from '../shared/settings.ts'
 import { QUERY_SOURCE_ORIGINS } from '../shared/settings.ts'
 import { KEYS, getLocal, setLocal } from '../shared/storage.ts'
 import {
-  firstFresh, localQuery, parseBingSuggest, parseTrendTitles, parseWikipedia, rememberQuery, seedTopic, trendGeo,
+  firstFresh, localQuery, parseBingSuggest, parseFact, parseTrendTitles, parseWikipedia, rememberQuery, seedTopic, trendGeo,
 } from '../core/queries.ts'
 
 export interface Picked {
@@ -49,6 +49,10 @@ async function candidates(source: QuerySourceId): Promise<string[]> {
         trendsCache = { at: Date.now(), geo, titles }
       }
       return shuffle([...trendsCache.titles])
+    }
+    case 'facts': {
+      const fact = parseFact(JSON.parse(await fetchText('https://uselessfacts.jsph.pl/api/v2/facts/random?language=en')))
+      return fact ? [fact] : []
     }
     case 'local':
       return Array.from({ length: 5 }, () => localQuery())

@@ -53,6 +53,16 @@ export function parseWikipedia(json: unknown): string | null {
   return title.length >= 2 ? title : null
 }
 
+// uselessfacts.jsph.pl answers { text, ... }. A fact is a whole sentence; the
+// first clause reads more like something a person would search for.
+export function parseFact(json: unknown): string | null {
+  if (!json || typeof json !== 'object') return null
+  const text = String((json as { text?: unknown }).text ?? '').replace(/[`´]/g, "'")
+  const clause = text.split(/(?<=[a-z0-9)])[.;:!?](\s|$)/i)[0]
+  const q = trimQuery(clause)
+  return q.split(' ').length >= 3 && !/https?:|www\./i.test(q) ? q : null
+}
+
 // Google Trends RSS titles, without an XML parser (none in a service worker).
 export function parseTrendTitles(xml: string): string[] {
   if (xml.length > 2 * 1024 * 1024 || /<!DOCTYPE|<!ENTITY/i.test(xml)) return []

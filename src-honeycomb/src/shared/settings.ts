@@ -14,13 +14,14 @@ export const STEP_LABEL: Record<StepId, string> = {
   search: 'Web searches',
 }
 
-export const QUERY_SOURCE_IDS = ['bingSuggest', 'wikipedia', 'trends', 'local'] as const
+export const QUERY_SOURCE_IDS = ['bingSuggest', 'wikipedia', 'trends', 'facts', 'local'] as const
 export type QuerySourceId = (typeof QUERY_SOURCE_IDS)[number]
 
 export const QUERY_SOURCE_LABEL: Record<QuerySourceId, string> = {
   bingSuggest: 'Bing suggestions',
   wikipedia: 'Wikipedia random article',
   trends: 'Google Trends',
+  facts: 'Random facts',
   local: 'Built-in topics',
 }
 
@@ -29,6 +30,7 @@ export const QUERY_SOURCE_LABEL: Record<QuerySourceId, string> = {
 export const QUERY_SOURCE_ORIGINS: Partial<Record<QuerySourceId, string>> = {
   wikipedia: 'https://en.wikipedia.org/*',
   trends: 'https://trends.google.com/*',
+  facts: 'https://uselessfacts.jsph.pl/*',
 }
 
 export type Appearance = 'system' | 'light' | 'dark'
@@ -59,6 +61,9 @@ export interface Settings {
   prowlEnabled: boolean
   prowlMinMin: number
   prowlMaxMin: number
+  quietHoursEnabled: boolean // no background search rounds between quietStart and quietEnd
+  quietStart: string // "HH:MM"
+  quietEnd: string // "HH:MM"; may be earlier than quietStart (the window crosses midnight)
 
   workWindow: WorkWindow
   goalPoints: number
@@ -90,6 +95,9 @@ export const DEFAULT_SETTINGS: Settings = {
   prowlEnabled: false,
   prowlMinMin: 15,
   prowlMaxMin: 45,
+  quietHoursEnabled: true,
+  quietStart: '23:00',
+  quietEnd: '07:00',
 
   workWindow: 'separate',
   goalPoints: 0,
@@ -154,6 +162,9 @@ export function normalizeSettings(raw: unknown): Settings {
     prowlEnabled: bool(s.prowlEnabled, d.prowlEnabled),
     prowlMinMin,
     prowlMaxMin,
+    quietHoursEnabled: bool(s.quietHoursEnabled, d.quietHoursEnabled),
+    quietStart: time(s.quietStart, d.quietStart),
+    quietEnd: time(s.quietEnd, d.quietEnd),
     workWindow: oneOf(s.workWindow, ['separate', 'current'] as const, d.workWindow),
     goalPoints: clampInt(s.goalPoints, 0, 10_000_000, d.goalPoints),
     appearance: oneOf(s.appearance, ['system', 'light', 'dark'] as const, d.appearance),

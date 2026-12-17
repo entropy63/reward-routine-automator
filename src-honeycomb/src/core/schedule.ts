@@ -18,6 +18,18 @@ export function atTimeToday(hhmm: string, now: Date): number {
   return d.getTime() + minutesOfDay(hhmm) * 60_000
 }
 
+// Quiet hours: [start, end) in local wall-clock time. A window whose end is
+// earlier than its start crosses midnight (23:00-07:00). Equal times mean
+// an empty window.
+export function inQuietHours(settings: Settings, now: Date): boolean {
+  if (!settings.quietHoursEnabled) return false
+  const start = minutesOfDay(settings.quietStart)
+  const end = minutesOfDay(settings.quietEnd)
+  const m = now.getHours() * 60 + now.getMinutes()
+  if (start === end) return false
+  return start < end ? m >= start && m < end : m >= start || m < end
+}
+
 export interface DueWork {
   scheduledRun: boolean
   nudge: boolean
@@ -35,7 +47,8 @@ export function dueWork(settings: Settings, state: ScheduleState, now: Date, job
     t >= atTimeToday(settings.scheduleTime, now) &&
     !(settings.oncePerDay && state.lastRunDay === today)
   const nudge = settings.nudgeEnabled && state.lastNudgeDay !== today && t >= atTimeToday(settings.nudgeTime, now)
-  const prowl = settings.prowlEnabled && !jobRunning && state.nextProwlAt != null && t >= state.nextProwlAt
+  const prowl = settings.prowlEnabled && !jobRunning && state.nextProwlAt != null && t >= state.nextProwlAt &&
+    !inQuietHours(settings, now)
   const startupConfirmed = !jobRunning && state.pendingStartupAt != null && t >= state.pendingStartupAt
   return { scheduledRun, nudge, prowl, startupConfirmed }
 }
