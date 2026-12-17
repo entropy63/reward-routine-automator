@@ -119,6 +119,43 @@ export function spawnedCount(): number {
   return space ? space.extraTabs.size : 0
 }
 
+// After tiles were clicked: the activities need time to load and register
+// before their tabs close. Waits at least MIN_AFTER_CLICK_MS after the last
+// click (Gingerbread's live-proven 3 s settle plus 4 s grace), and until every
+// spawned tab has finished loading and had GRACE_AFTER_LOAD_MS since, but
+// never longer than MAX_AFTER_CLICK_MS.
+const MIN_AFTER_CLICK_MS = 7500
+const GRACE_AFTER_LOAD_MS = 3000
+const MAX_AFTER_CLICK_MS = 20000
+
+export async function settleSpawnedTabs(lastClickAt: number, checkpoint: () => void = () => {}): Promise<void> {
+  const loadedAt = new Map<number, number>()
+  for (;;) {
+    checkpoint()
+    const now = Date.now()
+    const ids = space ? [...space.extraTabs] : []
+    let settled = true
+    for (const id of ids) {
+      let status: string | undefined
+      try {
+        status = (await chrome.tabs.get(id)).status
+      } catch {
+        continue // closed by itself
+      }
+      if (status === 'complete') {
+        if (!loadedAt.has(id)) loadedAt.set(id, now)
+        if (now - loadedAt.get(id)! < GRACE_AFTER_LOAD_MS) settled = false
+      } else {
+        loadedAt.delete(id)
+        settled = false
+      }
+    }
+    const since = now - lastClickAt
+    if ((settled && since >= MIN_AFTER_CLICK_MS) || since >= MAX_AFTER_CLICK_MS) return
+    await sleep(250)
+  }
+}
+
 export async function closeSpawnedTabs(): Promise<void> {
   if (!space || !space.extraTabs.size) return
   const ids = [...space.extraTabs]
@@ -140,21 +177,35 @@ export async function closeWorkspace(): Promise<void> {
 }
 
 // Resolves when the tab finished loading (or after `timeoutMs`). Returns
-// false on timeout or when the tab went away.
+// false on timeout or when the tab went away. A navigation issued through
+// chrome.tabs (workTab) reports "loading" as soon as the call returns, so no
+// head start is needed before the first look.
 export async function waitForLoad(tabId: number, timeoutMs = 30000): Promise<boolean> {
   const until = Date.now() + timeoutMs
-  // Give a just-issued navigation a moment to leave the previous "complete".
-  await sleep(300)
-  while (Date.now() < until) {
+  for (;;) {
     try {
       const tab = await chrome.tabs.get(tabId)
-      if (tab.status === 'complete') return true
+      if (tab.status === 'complete' && !tab.pendingUrl) return true
     } catch {
       return false
     }
-    await sleep(250)
+    if (Date.now() >= until) return false
+    await sleep(100)
   }
-  return false
+}
+
+// True once the tab has started a navigation away from `fromUrl` (or is
+// loading anything), e.g. Bing moving on to the visual search results.
+export async function tabNavigatedSince(tabId: number, fromUrl: string): Promise<boolean> {
+  const href = (u: string) => {
+    try { return new URL(u).href } catch { return u }
+  }
+  try {
+    const tab = await chrome.tabs.get(tabId)
+    return tab.status === 'loading' || href(tab.pendingUrl || tab.url || '') !== href(fromUrl)
+  } catch {
+    return false
+  }
 }
 
 export async function tabUrl(tabId: number): Promise<URL | null> {

@@ -1,5 +1,6 @@
 // One wrapper for executeScript: a hard deadline (a navigation or a closed
-// tab can leave the call hanging) and the first frame's result.
+// tab can leave the call hanging) and the first frame's result. pollPage()
+// drives the page-side "one step" functions from the worker.
 
 export class StepError extends Error {}
 
@@ -7,9 +8,22 @@ export class StepError extends Error {}
 export function friendlyError(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e)
   if (/showing error page/i.test(text)) return 'the page did not load (offline, or Bing is unreachable)'
-  if (/No tab with id|tab was closed|Tabs cannot be edited/i.test(text)) return 'the tab was closed'
+  if (tabGone(e)) return 'the tab was closed'
   if (/Cannot access contents|Missing host permission/i.test(text)) return 'the page is not one the extension may read'
   return text
+}
+
+// The tab (or its window) is gone for good: polling it again cannot help.
+export function tabGone(e: unknown): boolean {
+  const text = e instanceof Error ? e.message : String(e)
+  return /No tab with id|tab was closed|Tabs cannot be edited|No window with id/i.test(text)
+}
+
+// What a hidden page means for the person reading the log.
+export function hiddenNote(mode: 'separate' | 'current'): string {
+  return mode === 'current'
+    ? "the routine's tab was not the one on screen, and Chrome pauses hidden pages"
+    : 'the routine window was covered or minimized, and Chrome pauses hidden pages'
 }
 
 export function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
@@ -64,4 +78,67 @@ export async function injectFrame<F extends PageFunc>(
     'Page script',
   )
   return (results?.[0]?.result ?? null) as Awaited<ReturnType<F>> | null
+}
+
+// A page-side step: does one poll's worth of work and says whether it is
+// done, how long to wait before the next call, and whether the page was
+// hidden (document.visibilityState) while it ran.
+export interface StepReply {
+  done: boolean
+  wait?: number
+  hidden?: boolean
+}
+
+export interface Polled<R> {
+  reply: R | null // the last answer, done or not
+  done: boolean // the page said done before the worker's deadline
+  hidden: boolean // any call saw the page hidden
+  calls: number
+}
+
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+
+// Calls a "one step" page function until it answers done, the worker's own
+// deadline passes, or the tab goes away. The worker's timers are not
+// throttled like a hidden page's, and each call runs in the page at once, so
+// a covered or minimized routine window no longer stalls the wait. A call
+// that fails while the page is still navigating is retried; a closed tab
+// throws (as inject() does), and so does a page that never answered at all.
+export async function pollPage<F extends (...args: any[]) => StepReply>(
+  tabId: number,
+  func: F,
+  args: Parameters<F>,
+  opts: { deadlineMs: number; everyMs?: number; callMs?: number; checkpoint?: () => void },
+): Promise<Polled<ReturnType<F>>> {
+  const until = Date.now() + opts.deadlineMs
+  const every = opts.everyMs ?? 500
+  let reply: ReturnType<F> | null = null
+  let hidden = false
+  let calls = 0
+  let failure: unknown = null
+  for (;;) {
+    opts.checkpoint?.()
+    const left = until - Date.now()
+    try {
+      const r = await inject(tabId, func, args, Math.max(1500, Math.min(opts.callMs ?? 10000, left)))
+      calls++
+      if (r) {
+        reply = r
+        failure = null
+        if (r.hidden) hidden = true
+        if (r.done) {
+          if (r.wait) await pause(r.wait)
+          return { reply, done: true, hidden, calls }
+        }
+      }
+    } catch (e) {
+      if (tabGone(e)) throw e
+      failure = e
+    }
+    const remaining = until - Date.now()
+    if (remaining <= 0) break
+    await pause(Math.min(reply?.wait ?? every, remaining))
+  }
+  if (!reply && failure) throw failure
+  return { reply, done: false, hidden, calls }
 }
