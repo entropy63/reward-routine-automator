@@ -149,8 +149,12 @@ export interface RateMemory {
   pointsPerSearch: number
 }
 
-// The rate a new search step starts from: the learned one while it is under
-// RATE_MEMORY_DAYS old, otherwise the default.
+// The rate a new search step starts from. A rate learned today is used as
+// is. An older one (under RATE_MEMORY_DAYS) only when it is above the
+// default: a clean reading can only fall short of the true rate (if 1 of 3
+// searches counted, 3 points over 3 searches reads as 1), and a low rate
+// carried into the next days would oversize every batch. A low rate is
+// learned again by the day's first batch instead.
 export function rememberedRate(memory: RateMemory | null | undefined, now: Date = new Date()): number {
   const rate = validRate(memory?.pointsPerSearch)
   if (!memory || rate == null || typeof memory.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(memory.day)) {
@@ -160,7 +164,8 @@ export function rememberedRate(memory: RateMemory | null | undefined, now: Date 
   const learned = new Date(y, m - 1, d).getTime()
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   const ageDays = Math.round((today - learned) / 86_400_000)
-  return ageDays >= 0 && ageDays < RATE_MEMORY_DAYS ? rate : POINTS_PER_SEARCH
+  if (ageDays === 0) return rate
+  return ageDays > 0 && ageDays < RATE_MEMORY_DAYS ? Math.max(rate, POINTS_PER_SEARCH) : POINTS_PER_SEARCH
 }
 
 export interface Settlement {

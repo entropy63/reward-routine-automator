@@ -64,9 +64,12 @@ test('only a clean reading may lower the rate', () => {
   assert.equal(nextRate(2, null), 2)
 })
 
-test('a learned rate is remembered for a week', () => {
+test('a learned rate: today as is; a higher one for a week', () => {
   assert.equal(rememberedRate({ day: '2026-12-17', pointsPerSearch: 1 }, NOW), 1)
+  assert.equal(rememberedRate({ day: '2026-12-17', pointsPerSearch: 5 }, NOW), 5)
   assert.equal(rememberedRate({ day: '2026-12-11', pointsPerSearch: 5 }, NOW), 5)
+  // A low rate from another day may have been searches that did not count.
+  assert.equal(rememberedRate({ day: '2026-12-16', pointsPerSearch: 1 }, NOW), POINTS_PER_SEARCH)
   assert.equal(RATE_MEMORY_DAYS, 7)
   assert.equal(rememberedRate({ day: '2026-12-10', pointsPerSearch: 5 }, NOW), POINTS_PER_SEARCH)
   assert.equal(rememberedRate({ day: '2026-12-18', pointsPerSearch: 5 }, NOW), POINTS_PER_SEARCH, 'from the future')
