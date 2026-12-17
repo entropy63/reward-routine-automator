@@ -1,12 +1,16 @@
 // Picking the next search query: enabled sources in the user's order, each on
-// a short deadline, skipping anything searched recently. The next query is
-// prefetched during the pause between searches so typing never waits on it.
+// a short deadline, skipping anything searched recently. A source that fails
+// rests for a while (30 s, doubling up to 5 min) so a dead host is skipped
+// instead of costing a timeout on every search. Sources outside bing.com are
+// used only while their optional host permission is granted. The next query
+// is prefetched during the pause between searches so typing never waits on it.
 
 import type { QuerySourceId } from '../shared/settings.ts'
 import { QUERY_SOURCE_ORIGINS } from '../shared/settings.ts'
 import { KEYS, getLocal, setLocal } from '../shared/storage.ts'
 import {
-  firstFresh, localQuery, parseBingSuggest, parseFact, parseTrendTitles, parseWikipedia, rememberQuery, seedTopic, trendGeo,
+  SourceCooldowns, firstFresh, localQuery, parseBingSuggest, parseFact, parseTrendTitles, parseWikipedia, rememberQuery,
+  seedTopic, trendGeo,
 } from '../core/queries.ts'
 
 export interface Picked {
@@ -59,22 +63,39 @@ async function candidates(source: QuerySourceId): Promise<string[]> {
   }
 }
 
-async function permitted(source: QuerySourceId): Promise<boolean> {
+// Sources outside bing.com need their optional host permission; the
+// dashboard asks for it when the source is turned on. Without it the source
+// is skipped (a restored backup can list a source whose site was never
+// granted).
+export async function permitted(source: QuerySourceId): Promise<boolean> {
   const origin = QUERY_SOURCE_ORIGINS[source]
-  return !origin || chrome.permissions.contains({ origins: [origin] })
+  if (!origin) return true
+  try {
+    return await chrome.permissions.contains({ origins: [origin] })
+  } catch {
+    return false
+  }
 }
+
+const cooldowns = new SourceCooldowns()
 
 export async function pickQuery(sources: QuerySourceId[]): Promise<Picked> {
   const recent = await getLocal<string[]>(KEYS.recentQueries, [])
   for (const source of sources) {
+    if (!cooldowns.ready(source, Date.now()) || !(await permitted(source))) continue
     try {
-      if (!(await permitted(source))) continue
-      const query = firstFresh(await candidates(source), recent)
+      const list = await candidates(source)
+      if (!list.length) throw new Error('nothing usable in the answer')
+      cooldowns.succeeded(source)
+      const query = firstFresh(list, recent)
       if (query) return { query, source }
     } catch (e) {
-      console.warn(`query source ${source} failed`, e)
+      const rest = cooldowns.failed(source, Date.now())
+      console.warn(`query source ${source} failed; skipping it for ${Math.round(rest / 1000)} s`, e)
     }
   }
+  // Every enabled source failed, rests or only had repeats: the built-in
+  // generator stands in.
   for (let i = 0; i < 20; i++) {
     const query = firstFresh([localQuery()], recent)
     if (query) return { query, source: 'local' }
