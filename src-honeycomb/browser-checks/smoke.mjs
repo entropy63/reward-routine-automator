@@ -14,6 +14,12 @@ const ctx = await chromium.launchPersistentContext(out + '/profile-' + Date.now(
   args: ['--headless=new', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`,
     '--disable-features=DisableLoadExtensionCommandLineSwitch', '--no-sandbox'],
 })
+// Every web request gets a blank stand-in page: nothing reaches the network,
+// and a run keeps waiting for Rewards values (about 20 s per page) instead
+// of failing at once, so the running state can be checked without a race.
+await ctx.route(/^https?:\/\//, (route) => route.fulfill({
+  status: 200, contentType: 'text/html', body: '<!doctype html><title>Stand-in</title><p>Stand-in page for the smoke test.</p>',
+}))
 let [sw] = ctx.serviceWorkers()
 if (!sw) sw = await ctx.waitForEvent('serviceworker', { timeout: 15000 })
 const id = new URL(sw.url()).host
