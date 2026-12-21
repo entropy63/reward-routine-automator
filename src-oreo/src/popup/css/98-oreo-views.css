@@ -1,3 +1,128 @@
 /* WP4 (other views) owns this file: Run options, Redeem, Activity, Settings,
  * banners. Same tile look as Today (18px radius, solid --surface). Loaded after
  * the legacy sheets. Motion goes in 99-oreo-motion.css. */
+
+/* ---------- tile system for the non-Today views ---------- */
+/* Scoped to .view:not(.today-view): Today's tiles belong to WP3. */
+.view:not(.today-view) {
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-3) var(--sp-4);
+}
+.view:not(.today-view) .card {
+  background: var(--tile-tint, var(--surface));
+  border-radius: var(--r-tile);
+  padding: var(--sp-4);
+  min-width: 0;
+}
+.view:not(.today-view) .card-head {
+  margin: 0 0 var(--sp-3);
+  min-height: 28px;
+  gap: var(--sp-2);
+}
+.view:not(.today-view) .card-title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-strong);
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.view-head { padding: var(--sp-1) var(--sp-1) 0; }
+.view-title { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-display); letter-spacing: -0.01em; }
+.view-sub { margin: 2px 0 0; font-size: var(--fs-sm); }
+
+/* controls: 12px radius, 40px+ targets, gradient only on the primary action */
+.view:not(.today-view) .btn {
+  min-height: 40px;
+  border-radius: var(--r-ctl);
+  font-size: var(--fs-md);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.view:not(.today-view) .btn--primary {
+  background: var(--grad-btn);
+  box-shadow: none;
+}
+.view:not(.today-view) .btn--primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--grad-btn); }
+.view:not(.today-view) .btn--danger { color: var(--stop); border-color: color-mix(in srgb, var(--stop) 45%, var(--line)); background: color-mix(in srgb, var(--stop) 10%, transparent); }
+.view:not(.today-view) .btn-row { flex-wrap: wrap; }
+.view:not(.today-view) .btn-row .btn { flex: 1 1 120px; }
+.run-hero .btn--primary { min-height: 48px; font-size: var(--fs-lg); }
+.view:not(.today-view) .segmented { border-radius: var(--r-ctl); }
+.view:not(.today-view) .seg { min-height: 32px; white-space: normal; }
+.view:not(.today-view) .seg.on { background: var(--grad-btn); color: var(--accent-ink); box-shadow: none; }
+.view:not(.today-view) .select,
+.view:not(.today-view) .numfield input,
+.rb-search { border-radius: var(--r-ctl); min-height: 36px; }
+.rb-search { padding: 0 var(--sp-3); }
+
+/* focus rings: 2px --focus with a bg-colour gap, on everything interactive here */
+.view :is(button, input, select, summary, [role='radio'], [tabindex='0']):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.rb-search:focus { border-color: var(--focus); }
+.rb-search:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* settings rows: labels wrap (long English/Arabic), controls never shrink out */
+.set-row { padding: var(--sp-3) 0; gap: var(--sp-3); }
+.set-row-text { flex: 1 1 auto; }
+.set-label { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.set-hint { font-size: var(--fs-xs); color: var(--text-dim); overflow-wrap: anywhere; }
+.set-control { max-width: 55%; min-width: 0; }
+.set-subhead { margin-top: var(--sp-4); font-size: var(--fs-xs); color: var(--text-dim); }
+.reorder-item { border-radius: var(--r-ctl); background: var(--surface-2); }
+.reorder-item .set-label { white-space: normal; }
+.swatch { width: 26px; height: 26px; }
+.swatch.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1px var(--line); }
+
+/* variant picker (Redeem) */
+.variant-list { gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.variant-row { border-radius: var(--r-ctl); background: var(--surface-2); min-height: 44px; flex-wrap: wrap; }
+.variant-label { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.variant-points { color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.variant-row.selected { border-color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.variant-state { font-size: var(--fs-xs); color: var(--text-dim); }
+
+/* redeem browser */
+.rb { gap: var(--sp-3); }
+.rb-list, .rb-values { gap: var(--sp-2); max-height: 360px; padding-bottom: var(--sp-1); }
+.rb-row, .rb-value { border-radius: var(--r-ctl); background: var(--surface-2); padding: var(--sp-3); }
+.rb-row { min-height: 52px; align-items: center; }
+.rb-row:hover { border-color: color-mix(in srgb, var(--accent-text) 55%, transparent); }
+.rb-row-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.rb-row-tag { font-size: var(--fs-xs); opacity: 1; color: var(--text-dim); }
+.rb-row-pts, .rb-value-cost { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.rb-value-label { min-width: 0; overflow-wrap: anywhere; }
+.rb-value-actions { flex-wrap: wrap; }
+.rb-value-actions .btn { flex: 1 1 110px; }
+.rb-title { font-size: var(--fs-lg); font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.rb-chip { font-size: var(--fs-xs); padding: 2px 8px; }
+.rb-confirm { border-radius: var(--r-ctl); border-color: var(--accent-text); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); padding: var(--sp-3); }
+.rb-confirm p { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.rb-confirm .btn-row { gap: var(--sp-2); }
+.rb-note--error { color: var(--stop); }
+.rb-back { min-height: 32px; }
+
+/* Activity */
+.runstate-dot { width: 10px; height: 10px; }
+.runstate--live .runstate-dot { background: var(--live); box-shadow: 0 0 0 4px color-mix(in srgb, var(--live) 22%, transparent); }
+.runstate-text { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.activity-action, .activity-filter { min-height: 32px; border-radius: var(--r-ctl); background: var(--surface-2); font-size: var(--fs-sm); }
+.activity-filter[aria-pressed='true'] { border-color: var(--accent-text); }
+.log-row { padding: var(--sp-3) 0; }
+.log-label { font-size: var(--fs-2xs); color: var(--text-dim); }
+.log-detail { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.log-dot.bad { background: var(--stop); }
+.log-failure { color: var(--stop); font-size: var(--fs-xs); }
+
+/* empty / error / loading */
+.oreo-empty { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); padding: var(--sp-6) var(--sp-3); text-align: center; border: 1px dashed var(--line); border-radius: var(--r-ctl); }
+.oreo-empty-title { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.oreo-empty-hint { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.oreo-empty--error { border-style: solid; border-color: color-mix(in srgb, var(--stop) 50%, var(--line)); }
+.oreo-empty--error .oreo-empty-title { color: var(--stop); }
+.oreo-skel { display: flex; flex-direction: column; gap: var(--sp-2); }
+.oreo-skel-row { display: block; height: 44px; border-radius: var(--r-ctl); background: var(--surface-2); position: relative; overflow: hidden; }
+
+/* the dock is in flow now; nothing may sit under it */
+.view:not(.today-view) { padding-bottom: var(--sp-4); }

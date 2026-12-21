@@ -8,6 +8,7 @@ import { Card } from '../components/Card.tsx'
 import { ActionButton } from '../components/ActionButton.tsx'
 import { useLastRedeem, useRedeemCatalog } from '../hooks/useRedeem.ts'
 import { RedeemBrowser } from '../components/RedeemBrowser.tsx'
+import { EmptyState } from '../components/EmptyState.tsx'
 import { skuFromHref } from '../../background/pure/redeem-catalog.ts'
 import { useCountUp } from '../lib/useCountUp.ts'
 import { formatNumber } from '../lib/format.ts'
@@ -139,7 +140,7 @@ export function Redeem({
                     disabled={variant.available === false}
                     onClick={() => setChosenLabel(variant.label)}
                   >
-                    <span className="variant-label">{variant.label}</span>
+                    <span className="variant-label" dir="auto">{variant.label}</span>
                     <span className="variant-points">
                       {vpts != null ? `${formatNumber(vpts)} pts` : '—'}
                     </span>
@@ -150,7 +151,7 @@ export function Redeem({
             })}
           </ul>
         ) : (
-          <p className="muted small">No amounts yet — Refresh in Stats reads them.</p>
+          <EmptyState title="No amounts yet" hint="Press Refresh to read them from Rewards." />
         )}
 
         <div className="btn-row">
