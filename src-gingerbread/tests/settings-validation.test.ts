@@ -49,3 +49,14 @@ test('navigation backgrounds require booleans for writes and recover malformed s
     }
   }
 })
+
+test('redeem goal settings default to an extension-only number goal and validate strictly', () => {
+  assert.equal(DEFAULT_SETTINGS.goalMode, 'number')
+  assert.equal(DEFAULT_SETTINGS.syncBingGoal, false)
+  assert.equal(DEFAULT_SETTINGS.goalRedeemTitle, '')
+  assert.equal(DEFAULT_SETTINGS.goalRedeemPts, 0)
+  const goal = { goalMode: 'redeem', goalRedeemTitle: 'Amazon.sa 50 SAR Gift Card', goalRedeemLabel: '50 SAR', goalRedeemPts: 18660, goalRedeemHref: '/redeem/sku/000899109000', syncBingGoal: true }
+  assert.deepEqual(validateSettings(goal, DEFAULT_SETTINGS), goal)
+  for (const bad of [{ goalMode: 'bing' }, { goalRedeemPts: -1 }, { syncBingGoal: 'on' }]) assert.throws(() => validateSettings(bad, DEFAULT_SETTINGS))
+  assert.equal(normalizeSettings({ goalMode: 'bing' }, DEFAULT_SETTINGS).goalMode, 'number')
+})

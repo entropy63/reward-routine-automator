@@ -331,6 +331,9 @@ export const KEYS = {
   activeRun: 'activeRun',
   postponedRoutine: 'postponedRoutine',
   restockNotifiedAt: 'restockNotifiedAt',
+  redeemCatalog: 'redeemCatalog',
+  goalSync: 'goalSync',
+  lastBingGoal: 'lastBingGoal',
 } as const
 
 // ---------- typed storage.local helpers ----------

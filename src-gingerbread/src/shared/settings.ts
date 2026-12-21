@@ -120,6 +120,17 @@ export interface Settings {
   hiddenSections: string[] // Tabs hidden via the layout editor
   developerOptionsEnabled: boolean // The Activity view's dev gate
   experimentalFeatures: boolean // Experimental features gate
+  // Redeem goal (worker F defines these names; worker G writes them from
+  // "Set as goal"; the integrator keeps one copy). goalMode 'number' = the
+  // plain points goal in redeemGoalPts, 'redeem' = a catalog item.
+  goalMode: 'number' | 'redeem'
+  goalRedeemTitle: string
+  goalRedeemLabel: string
+  goalRedeemPts: number
+  goalRedeemHref: string
+  // Off: the goal lives only in the extension. On: stats reads adopt Bing's
+  // goal and "Set as goal" also presses Bing's own goal button.
+  syncBingGoal: boolean
 }
 
 // These defaults are captured from the maintainer's own live configuration
@@ -190,6 +201,12 @@ export const DEFAULT_SETTINGS: Settings = {
   hiddenSections: [],
   developerOptionsEnabled: false,
   experimentalFeatures: false,
+  goalMode: 'number',
+  goalRedeemTitle: '',
+  goalRedeemLabel: '',
+  goalRedeemPts: 0,
+  goalRedeemHref: '',
+  syncBingGoal: false,
 }
 
 // A stored settings blob wins key by key over the defaults, so a value the

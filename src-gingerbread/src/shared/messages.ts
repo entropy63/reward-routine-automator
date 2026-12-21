@@ -30,6 +30,14 @@ export type Message =
   | { type: 'PROBE_REWARDS_API' }
   | { type: 'RELOAD_EXTENSION' }
   | { type: 'routineConfirmAnswer'; proceed: boolean }
+  // Redeem browser (worker G). READ_REDEEM_ITEM reads an item's values on demand
+  // (cached unless refresh); REDEEM_ITEM presses only "Redeem now" after the
+  // popup's own confirm; SET_REDEEM_GOAL writes the goal settings and, when
+  // pushBing, presses Bing's own goal button once.
+  | { type: 'REFRESH_REDEEM_CATALOG' }
+  | { type: 'READ_REDEEM_ITEM'; href: string; refresh?: boolean }
+  | { type: 'REDEEM_ITEM'; href: string; label: string; title: string; pts: number | null }
+  | { type: 'SET_REDEEM_GOAL'; title: string; label: string; pts: number; href: string; pushBing: boolean }
 
 export type MessageType = Message['type']
 
