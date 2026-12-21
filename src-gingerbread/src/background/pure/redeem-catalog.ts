@@ -186,7 +186,7 @@ export function findCatalogMatch(items: CatalogItem[], title: string): CatalogIt
     || null
 }
 
-function goalMatches(ext: { title: string; label: string }, bingTitle: string): boolean {
+export function goalMatches(ext: { title: string; label: string }, bingTitle: string): boolean {
   const b = normalize(bingTitle)
   const t = normalize(ext.title)
   if (!t || !b) return false
@@ -216,4 +216,28 @@ export function decideGoalSync(input: {
   if (extChanged) return { ...keep, extWins: true }
   const bingChanged = !input.last || goalSig(input.bing.title, '') !== input.last.bingSig
   return bingChanged ? { action: 'adopt', matches: false, extWins: false } : keep
+}
+
+// ---------- goal settings patches ----------
+
+// The goal settings a "Set as goal" (or an adoption) writes. Titles are
+// trimmed to the settings validator's 100-character limit.
+export function goalPatch(goal: { title: string; label: string; pts: number; href: string }) {
+  return {
+    goalMode: 'redeem' as const,
+    goalRedeemTitle: goal.title.slice(0, 100),
+    goalRedeemLabel: goal.label.slice(0, 100),
+    goalRedeemPts: Math.max(0, Math.round(goal.pts)),
+    goalRedeemHref: goal.href.length <= 100 ? goal.href : '', // too long to store: no link beats a cut one
+  }
+}
+
+// What adopting Bing's goal writes: the catalog item when we know it (its own
+// price and link), else the title alone with the price derived from the
+// balance plus Bing's "N to go" (0 when either is unknown).
+export function planAdoption(bing: { title: string; toGo: number | null }, items: CatalogItem[], balance: number | null) {
+  const match = findCatalogMatch(items, bing.title)
+  if (match) return goalPatch({ title: match.title, label: '', pts: match.points ?? 0, href: match.href })
+  const pts = bing.toGo != null && balance != null ? balance + bing.toGo : 0
+  return goalPatch({ title: bing.title, label: '', pts, href: '' })
 }

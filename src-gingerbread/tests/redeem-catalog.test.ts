@@ -117,3 +117,22 @@ test('both changed: extension wins; nothing changed and still different: keep', 
   const settled = { extSig: goalSig('C', ''), bingSig: goalSig('D', '') }
   assert.equal(decideGoalSync({ syncOn: true, goalMode: 'redeem', ext: ext('C'), bing: { title: 'D', toGo: 1 }, last: settled }).action, 'keep')
 })
+
+import { planAdoption, goalPatch } from '../src/background/pure/redeem-catalog.ts'
+test('planAdoption uses the catalog item when it matches', () => {
+  const items = [buildItem({ text: 'Overwatch Digital Code—1000 Coins 10,000 pts', href: 'https://rewards.bing.com/redeem/sku/0009', category: 'shop', disabled: false })!]
+  assert.deepEqual(planAdoption({ title: 'Overwatch Digital Code—1000 Coins', toGo: 33 }, items, 9967), {
+    goalMode: 'redeem', goalRedeemTitle: 'Overwatch Digital Code—1000 Coins', goalRedeemLabel: '', goalRedeemPts: 10000, goalRedeemHref: '/redeem/sku/0009',
+  })
+})
+test('planAdoption without a catalog match derives the price from balance + to go', () => {
+  const p = planAdoption({ title: 'Mystery Card', toGo: 33 }, [], 9967)
+  assert.equal(p.goalRedeemPts, 10000)
+  assert.equal(p.goalRedeemHref, '')
+  assert.equal(planAdoption({ title: 'Mystery Card', toGo: null }, [], 9967).goalRedeemPts, 0)
+})
+test('goalPatch trims long titles to the settings limit', () => {
+  const p = goalPatch({ title: 'x'.repeat(300), label: '50 SAR', pts: 100, href: '/redeem/sku/1' })
+  assert.equal(p.goalRedeemTitle.length, 100)
+  assert.equal(p.goalMode, 'redeem')
+})

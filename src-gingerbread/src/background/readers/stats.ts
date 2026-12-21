@@ -30,6 +30,7 @@ import type { HistoryEntry, RawStats, Stats } from '../../shared/storage.ts'
 import { mergeStats } from '../pure/merge-stats.ts'
 import { parsePoints, recordDay } from '../pure/history.ts'
 import { readRewardsStats } from '../injections/stats-read.ts'
+import { syncGoalFromTab } from './goal-sync.ts'
 import { readCouponCount } from '../injections/coupons.ts'
 import { REWARDS_DASHBOARD, REWARDS_EARN } from './rewards-section.ts'
 
@@ -449,6 +450,12 @@ async function collectStats(scope: 'full' | 'search', publish: (stats: Stats, ep
         if (!(await unavailable())) {
           await saveReadValue(KEYS.pointsHistory, recordDay(history, localDayKey(), points))
         }
+      }
+
+      // Optional goal sync (setting syncBingGoal, off by default → returns at
+      // once without touching the page). A failure never fails the stats read.
+      if (scope === 'full' && dashboardRead && !(await unavailable())) {
+        await syncGoalFromTab(dashboardRead.tabId, points, executeStatsScript).catch((e) => console.warn('Goal sync failed:', e))
       }
     } else {
       console.warn('Stats: the readers found nothing; keeping the last stats.')
