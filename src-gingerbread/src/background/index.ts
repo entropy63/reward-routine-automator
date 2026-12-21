@@ -27,7 +27,7 @@ import { stopAllActivity, readRunState } from './core/run-state.ts'
 import { DEFAULT_SETTINGS } from '../shared/settings.ts'
 import type { Settings } from '../shared/settings.ts'
 import { cancelBeats, SEARCH_ALARM } from './core/alarms.ts'
-import { recordOpenedTab, clearAllTabs } from './core/tabs.ts'
+import { recordOpenedTab, clearAllTabs, handleRoutineWindowRemoved, releaseRoutineTabs } from './core/tabs.ts'
 import { setLastTabAction } from './core/log.ts'
 import { tick, startSearchBatch, resumeSearchBatch } from './routine/search.ts'
 import { ensureProwlScheduled, prowlFire, PROWL_ALARM } from './routine/prowl.ts'
@@ -177,6 +177,19 @@ chrome.tabs.onCreated.addListener((tab) => {
 // run.
 chrome.windows.onRemoved.addListener(routineConfirmWindowRemoved)
 
+// Closing the window a run works in stops the run (6.12.0), the same way the
+// Stop button does; a window the run closed itself is ignored.
+chrome.windows.onRemoved.addListener((windowId) => {
+  handleRoutineWindowRemoved(windowId, async () => {
+    cancelBeats()
+    const historyId = (await readRunState()).routine?.historyId
+    await releaseRoutineTabs()
+    await stopAllActivity()
+    void cancelActiveRun(historyId)
+    await chrome.alarms.clear(ROUTINE_RECOVERY_ALARM)
+  }).catch((e) => console.warn('Routine window close handling failed:', e))
+})
+
 // Persisted work can outlive a worker. Re-arm its watchdog on any wake,
 // including when an alarm was lost across a full browser restart.
 
@@ -299,6 +312,7 @@ async function handleMessage(message: Message): Promise<MessageResponse> {
       cancelBeats()
       answerRoutineConfirm(false)
       const stoppedHistoryId = (await readRunState()).routine?.historyId
+      await releaseRoutineTabs() // stop leaves tabs open: un-mute them, allow discard
       await stopAllActivity()
       void cancelActiveRun(stoppedHistoryId)
       await chrome.alarms.clear(ROUTINE_RECOVERY_ALARM)

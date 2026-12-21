@@ -8,6 +8,7 @@ import { STEP_DONE_CHECKS, statsAreCurrent, stepSkipReason } from '../src/backgr
 import { planRoutineRecovery } from '../src/background/pure/routine-recovery.ts'
 import { slotMissingDefaults } from '../src/background/pure/orders.ts'
 import { remainingSteps } from '../src/background/pure/remaining.ts'
+import { decideRoutineResume } from '../src/background/pure/run-resume.ts'
 
 function makeStats(search = '57/60', image = '0/1') {
   return { at: Date.now(), searchPoints: search, readyToClaim: '0', activities: { visualSearch: image, dailySet: '3/3' } }
@@ -78,7 +79,7 @@ function harness(options: { enabled?: string[]; readings?: ReturnType<typeof mak
     setLastRewards: async () => {}, reportImageSearch: async () => {},
     setLocal: async (key: string, value: unknown) => { data[key] = value },
     getLocal: async (key: string) => key === 'lastStats' ? stats : data[key],
-    slotMissingDefaults, STEP_DONE_CHECKS, statsAreCurrent, stepSkipReason, planRoutineRecovery, remainingSteps,
+    slotMissingDefaults, STEP_DONE_CHECKS, statsAreCurrent, stepSkipReason, planRoutineRecovery, remainingSteps, decideRoutineResume,
     inQuietHours: () => false, quietHoursEndAt: () => null,
     invalidateStatsEvidence() {}, startRunRecord: async () => 'fixture', recordRunEvent: async () => {}, finishRunRecord: async (_id: string, status: string) => { finishedRuns.push(status) },
     refreshStats: async () => {
@@ -383,4 +384,23 @@ test('run history evaluates enabled automation independently of the phone app ch
   await unknown.finish()
   assert.deepEqual(unknown.finishedRuns, ['unknown'])
   assert.match(unknown.created[0].url, /claim/)
+})
+
+test('6.12.0: a young expired routine resumes its unfinished steps instead of skipping them', async () => {
+  const h = harness({ enabled: ['imageSearch'], readings: [makeStats('60/60', '1/1')] })
+  h.stored().routine.ownerUntilAt = Date.now() - 1
+  h.stored().routine.startedAt = Date.now() - 60_000
+  h.stored().routine.stepQueue = ['imageSearch']
+  await h.resume()
+  assert.equal(h.images(), 1, 'the in-flight step was run again')
+  assert.equal(h.data.lastRoutineDay, '2026-10-27')
+})
+
+test('6.12.0: an old expired routine is interrupted with a reason and its steps are not replayed', async () => {
+  const h = harness({ enabled: ['imageSearch'], readings: [makeStats('60/60', '1/1')] })
+  h.stored().routine.ownerUntilAt = Date.now() - 1
+  h.stored().routine.startedAt = Date.now() - 31 * 60_000
+  h.stored().routine.stepQueue = ['imageSearch']
+  await h.resume()
+  assert.equal(h.images(), 0)
 })
