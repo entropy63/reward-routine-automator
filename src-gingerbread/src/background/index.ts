@@ -48,6 +48,7 @@ import {
 } from './routine/routine.ts'
 import { refreshStats } from './readers/stats.ts'
 import { checkRedeemAvailability, redeemOverwatchCoins } from './readers/redeem.ts'
+import { refreshRedeemCatalog, readRedeemItem, redeemItem, setRedeemGoal } from './readers/redeem-catalog.ts'
 import { syncOrders, closeOrphanedOrdersWindow } from './readers/orders.ts'
 import { claimCoupons } from './readers/coupons.ts'
 import { requestPause, resumeActivity, previewRemaining, runRemaining } from './routine/controls.ts'
@@ -264,6 +265,27 @@ async function handleMessage(message: Message): Promise<MessageResponse> {
       // lastRedeemLog row — and a foreground tab's lifetime is not something
       // the popup's response channel should wait on.
       return launchExclusive(() => redeemOverwatchCoins(message.url, message.label))
+    case 'REFRESH_REDEEM_CATALOG':
+      // Whole-catalog read (every /redeem section): slow, fire-and-forget like
+      // REFRESH_REDEEM. The Redeem view learns the outcome from redeemCatalog.
+      return launchExclusive(() => refreshRedeemCatalog())
+    case 'READ_REDEEM_ITEM': {
+      // On-demand item values (cached 30 min unless refresh). Awaited: the
+      // popup shows the values as soon as they land.
+      const read = await readRedeemItem(String(message.href || ''), !!message.refresh)
+      return { ok: read.ok, error: read.error, cached: !!read.cached }
+    }
+    case 'REDEEM_ITEM':
+      // The popup has already shown "Spend X pts on Y?" and been confirmed.
+      // Presses only an enabled "Redeem now"; fire-and-forget like REDEEM_OVERWATCH.
+      return launchExclusive(() => redeemItem(String(message.href || ''), String(message.label || ''), String(message.title || ''), typeof message.pts === 'number' ? message.pts : null))
+    case 'SET_REDEEM_GOAL': {
+      const done = await setRedeemGoal({
+        title: String(message.title || ''), label: String(message.label || ''),
+        pts: Number(message.pts) || 0, href: String(message.href || ''), pushBing: !!message.pushBing,
+      })
+      return { ok: done.ok, pushed: done.pushed, note: done.note }
+    }
     case 'OPEN_REDEEM_PAGE': {
       // The dashboard coin card's press (user request 2026-09-09): navigate
       // to that amount's redeem page — and ONLY navigate. The Redeem Now

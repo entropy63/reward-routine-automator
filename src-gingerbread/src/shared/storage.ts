@@ -365,6 +365,9 @@ export const KEYS = {
   restockNotifiedAt: 'restockNotifiedAt',
   // 6.12.0: rolling per-search point rates learned from finished batches.
   pointsPerSearchSamples: 'pointsPerSearchSamples',
+  redeemCatalog: 'redeemCatalog',
+  goalSync: 'goalSync',
+  lastBingGoal: 'lastBingGoal',
 } as const
 
 // ---------- typed storage.local helpers ----------

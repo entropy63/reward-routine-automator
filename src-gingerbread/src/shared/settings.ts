@@ -139,6 +139,9 @@ export interface Settings {
   defaultSearchBing: boolean // "Bing is my default": counts the default-search bonus
   bonusLevelUpPts: number // Monthly level-up bonus, used when the page read misses
   bonusDefaultSearchPts: number // Default-search bonus, used when the page read misses
+  // Off: Bing's own goal is never read or written. On: stats reads adopt it and
+  // "Set as goal" also presses Bing's goal button.
+  syncBingGoal: boolean
 }
 
 // These defaults are captured from the maintainer's own live configuration
@@ -227,6 +230,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultSearchBing: false,
   bonusLevelUpPts: 420,
   bonusDefaultSearchPts: 210,
+  syncBingGoal: false,
 }
 
 // A stored settings blob wins key by key over the defaults, so a value the

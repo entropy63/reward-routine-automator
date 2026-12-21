@@ -532,6 +532,19 @@ export function Settings({
           <Switch checked={settings.shortcutsEnabled} onChange={(v) => toggle('shortcutsEnabled', v)} label="Enable keyboard shortcuts" />
         </Row>
       </Card>
+      <Card title="Redeem goal">
+        <Row label="Sync goal with Bing" hint="Off: the goal lives only in the extension">
+          <Switch checked={settings.syncBingGoal} onChange={(v) => toggle('syncBingGoal', v)} label="Sync goal with Bing" />
+        </Row>
+        <p className="muted small">
+          On: each stats read adopts the goal Bing shows (“Your goal … N to go”) unless you changed the goal here since the last read,
+          and “Set as goal” also presses Bing’s own goal button after you confirm. A failed read keeps your goal.
+          Number goals stay in the extension only.
+        </p>
+        {settings.goalMode === 'redeem' && settings.goalRedeemTitle && (
+          <p className="muted small">Current goal: {settings.goalRedeemTitle}{settings.goalRedeemLabel ? ` · ${settings.goalRedeemLabel}` : ''}</p>
+        )}
+      </Card>
       <BackupCard />
     </motion.div>
   )

@@ -12,7 +12,9 @@
 // variant comes from the step's own width/height, not its index (the steps
 // are a lattice).
 
+import { useState } from 'react'
 import { useLastRedeem } from '../../../popup/hooks/useRedeem.ts'
+import { RedeemBrowser } from '../../../popup/components/RedeemBrowser.tsx'
 import { useStats } from '../../../popup/hooks/useStats.ts'
 import { formatNumber } from '../../../popup/lib/format.ts'
 import { parsePoints } from '../../../background/pure/history.ts'
@@ -36,11 +38,29 @@ export function CatalogTile({ seat, ...rest }: TileProps) {
   // cards, and the 2-row seats the card grids.
   const asLines = seat.h === 1 && seat.w <= 2
   const asRow = seat.h === 1 && !asLines
+  // The redeem browser (search the whole catalog, values, goal, redeem) lives
+  // behind a toggle on seats tall enough to hold it; the Overwatch cards stay
+  // the default view.
+  const [browse, setBrowse] = useState(false)
+  const canBrowse = seat.h >= 2
+
+  if (browse && canBrowse) {
+    return (
+      <Tile id="catalog" title="Redeem catalog" seat={seat} {...rest}>
+        <button type="button" className="rb-back" onClick={() => setBrowse(false)}>← Overwatch coins</button>
+        <RedeemBrowser stats={stats} send={sendMessage} busy={null} />
+      </Tile>
+    )
+  }
+  const browseButton = canBrowse ? (
+    <button type="button" className="rb-back" onClick={() => setBrowse(true)}>Browse all redeem items →</button>
+  ) : null
 
   if (!lastRedeem || !lastRedeem.options.length) {
     return (
       <Tile id="catalog" title="Overwatch coins — catalog" seat={seat} {...rest}>
         <p className="dash-muted">No catalog read yet — Refresh reads the /redeem search results.</p>
+        {browseButton}
       </Tile>
     )
   }
@@ -164,6 +184,7 @@ export function CatalogTile({ seat, ...rest }: TileProps) {
           })}
         </div>
       )}
+      {browseButton}
     </Tile>
   )
 }

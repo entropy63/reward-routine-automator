@@ -32,6 +32,7 @@ import { parsePoints, recordDay } from '../pure/history.ts'
 import { recordStreakDay } from '../pure/earning-rules.ts'
 import { parseStreak } from '../pure/streaks.ts'
 import { readRewardsStats } from '../injections/stats-read.ts'
+import { syncGoalFromTab } from './goal-sync.ts'
 import { readCouponCount } from '../injections/coupons.ts'
 import { REWARDS_DASHBOARD, REWARDS_EARN } from './rewards-section.ts'
 
@@ -468,6 +469,12 @@ async function collectStats(scope: 'full' | 'search', publish: (stats: Stats, ep
         } catch (e) {
           console.warn('Stats: could not record the streak history:', e)
         }
+      }
+
+      // Optional goal sync (setting syncBingGoal, off by default → returns at
+      // once without touching the page). A failure never fails the stats read.
+      if (scope === 'full' && dashboardRead && !(await unavailable())) {
+        await syncGoalFromTab(dashboardRead.tabId, points, executeStatsScript).catch((e) => console.warn('Goal sync failed:', e))
       }
     } else {
       console.warn('Stats: the readers found nothing; keeping the last stats.')
