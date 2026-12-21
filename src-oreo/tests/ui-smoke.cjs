@@ -32,13 +32,14 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     async function toggleCustomize() { await menuClick(popup,'Customize widgets'); }
     async function checkRewardsLink(page,inMenu=false) {
       let link;
-      if(inMenu){await openMenu(page);link=page.getByRole('menuitem',{name:'Open Bing Rewards',exact:true})}
-      else link=page.getByRole('link',{name:'Open Bing Rewards',exact:true});
-      assert.equal(await link.getAttribute('href'),'https://rewards.bing.com/dashboard');
+      // 8.0.1: the Rewards button is in the top bar itself (popup and dashboard), never only in the menu.
+      link=page.getByRole('link',{name:'Open Bing Rewards',exact:true});
+      assert.equal(await link.isVisible(),true,'Bing Rewards button is visible without opening any menu');
+      assert.equal(await link.getAttribute('href'),'https://rewards.bing.com/');
       const opened=context.waitForEvent('page');
       await link.click();
       const rewards=await opened;
-      await rewards.waitForURL('https://rewards.bing.com/dashboard');
+      await rewards.waitForURL(/^https:\/\/rewards\.bing\.com\//);
       assert.ok((await worker.evaluate(()=>chrome.windows.getAll())).every(window=>window.type==='normal'));
       await rewards.close();
     }
@@ -186,19 +187,18 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
       await expect(page.locator('.status-chip')).toContainText('Paused');
       assert.equal(await page.locator('.status-chip').getAttribute('data-paused'),'true');
       assert.equal(await page.locator('.run-btn').getAttribute('data-mode'),'paused');
-      await expect(page.getByRole('button',{name:'Resume run',exact:true})).toBeVisible();
-      // Touch: a tap opens [Pause][Stop run]; it closes itself after 4s.
-      await page.evaluate(()=>document.activeElement?.blur());
+      // Paused: the amber Play button is Resume; its popover offers only Stop run.
+      const resumeBtn=page.getByRole('button',{name:'Resume run',exact:true});
+      await expect(resumeBtn).toBeVisible();
       await page.mouse.move(6,6);
-      await expect(pop).toHaveAttribute('data-open','false');
-      await run.dispatchEvent('pointerdown',{pointerType:'touch',isPrimary:true});
-      await run.dispatchEvent('pointerup',{pointerType:'touch',isPrimary:true});
-      await run.dispatchEvent('click');
+      await resumeBtn.hover();
       await expect(pop).toHaveAttribute('data-open','true');
       await expect(pop.getByRole('button',{name:'Stop run',exact:true})).toBeVisible();
-      await expect(pop).toHaveAttribute('data-open','false',{timeout:6000});
-      // Mouse click = Stop (even while paused): back to idle.
-      await run.click();
+      assert.equal(await pop.getByRole('button',{name:/Resume/}).count(),0,'no duplicate Resume in the popover');
+      await page.mouse.move(6,6);
+      // Stop from the popover: back to idle.
+      await resumeBtn.hover();
+      await pop.getByRole('button',{name:'Stop run',exact:true}).click();
       await page.getByRole('button',{name:'Run the routine',exact:true}).waitFor();
       await expect(page.locator('.status-chip')).toContainText('Idle');
       assert.equal(await page.locator('.pause-pop').count(),0);
@@ -335,10 +335,17 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await setSwitch(popup,'Top bar background','topBarBackground',true);
     await setSwitch(popup,'Bottom bar background','bottomBarBackground',true);
     await popup.getByRole('button',{name:'Back',exact:true}).click();
+    // 8.0.1: Solid tiles is the default and the blur slider is inert until it is turned off.
+    await popup.getByRole('button',{name:'Settings',exact:true}).click();
+    await expect(popup.getByRole('switch',{name:'Solid tiles',exact:true})).toHaveAttribute('aria-checked','true');
+    await expect(popup.getByRole('slider',{name:'Glass blur',exact:true})).toBeDisabled();
+    await setSwitch(popup,'Solid tiles','solidTiles',false);
+    await expect(popup.getByRole('slider',{name:'Glass blur',exact:true})).toBeEnabled();
+    await popup.getByRole('button',{name:'Back',exact:true}).click();
     for(const pixels of [0,8,30])await changeGlassBlur(pixels);
     const frosted=await popup.locator('[data-widget-id="balance"] .card').evaluate(element=>getComputedStyle(element).backgroundColor);
     await changeGlassBlur(0);
-    assert.equal(await popup.locator('[data-widget-id="balance"] .card').evaluate(element=>getComputedStyle(element).backgroundColor),'rgb(20, 20, 31)','Zero blur gives a solid --surface tile (Oreo)');
+    assert.equal(await popup.locator('[data-widget-id="balance"] .card').evaluate(element=>getComputedStyle(element).backgroundColor),'rgba(0, 0, 0, 0)','Zero blur with Solid tiles off is fully transparent (8.0.1)');
     assert.notEqual(frosted,'rgba(0, 0, 0, 0)','Frosted setting also supplies a translucent tint');
     await changeGlassBlur(8);
     await popup.reload();
@@ -577,7 +584,14 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     });
     await expect(balance.locator('.dash-hero-value')).toHaveText('12,345,678');
     const balanceSizes=['3x2','4x2','4x3','6x2','6x3'];
-    for(const width of [380,768,1100,1440]){
+    // 8.0.1: below 1000px the board stacks (no fixed min-width): no sideways scroll, no Edit layout.
+    for(const width of [360,380,768,999]){
+      await finish.setViewportSize({width,height:780});
+      await expect.poll(()=>finish.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
+      await expect(finish.locator('.dash-stack')).toHaveCount(1);
+      await expect(finish.getByRole('button',{name:'Edit layout',exact:true})).toHaveCount(0);
+    }
+    for(const width of [1100,1440]){
       await finish.setViewportSize({width,height:780});
       for(const dimensions of balanceSizes){
         await finish.getByRole('button',{name:'Edit layout',exact:true}).click();

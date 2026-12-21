@@ -113,7 +113,7 @@ function DashboardPage() {
       {commandError && !finish && <NotificationCard className="action-feedback action-feedback--dashboard" urgent onDismiss={clearError} dismissLabel="Dismiss action message">{commandError}</NotificationCard>}
       {!finish && (
         <TopStatus state={chipOf(runState)} points={availablePoints == null ? '—' : formatNumber(availablePoints)}>
-          <RewardsLink className="dash-rewards" />
+          <RewardsLink label className="dash-rewards" />
         </TopStatus>
       )}
 

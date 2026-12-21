@@ -1,12 +1,31 @@
 # Oreo changelog
 
+8.0.1: fixes from first use.
+- Tabs: nothing the extension does for you takes focus any more. Stats, claim, daily
+  set, keep earning, searches, goal sync, and the finish page all open in background
+  tabs, so the popup stays open. Only pages you ask for (Dashboard, Bing Rewards, a
+  redeem page, the confirmed Redeem) open in front. Needs: nothing to change.
+- Bing Rewards button in the popup top bar and the dashboard top bar.
+- Dashboard: no fixed minimum width. It reflows (12 columns, then 2, then 1) with no
+  sideways scrollbar down to 360px; Edit layout is for the wide grid only.
+- Popup: the area above the dock fades out instead of ending in a hard edge.
+- Streaks: one gradient runs across the whole 7-day track.
+- Today: Search points and Goal tiles are the same height.
+- Run button: paused = amber Play that resumes; its hover pop-up offers Stop run.
+  Running = red Stop; its pop-up offers Pause.
+- Redeem: a page that shows one value in a background tab is reloaded once and read
+  again; the list read waits longer for lazy cards.
+- Spacing: Run controls, catalog search row and value rows on the 4/8px scale.
+- Glass: new "Solid tiles" switch (on by default). Switch it off and Glass blur runs
+  from fully clear (0) to frosted (30); text keeps a soft halo to stay readable.
+
 8.0.0: Oreo = the Gingerbread 6.12.0 engine under a new look. A separate extension
 (own folder `src-oreo/`, own id, own zip `Reward Routine Automator — Oreo V8.0.0.zip`,
 own updater). Gingerbread stays as it was.
 - New look: navy base, violet-to-cyan accents (default theme "Oreo"; the 8 old
   themes and all backdrops still work), solid tiles, solid bar backings, clearer
   faint text, one keyboard focus ring.
-- New popup shell: a status chip in the top bar, a "..." menu (Open Bing Rewards,
+- New popup shell: a status chip in the top bar, a "..." menu (Run options,
   Run options, Customize widgets, Refresh stats, developer tools), and a centre
   Run/Stop button in the dock with a progress ring. While a run is going, hover the
   button for a small Pause pop-up; it hides when you move away. Alt+Shift+P pauses

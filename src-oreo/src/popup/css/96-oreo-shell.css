@@ -134,7 +134,23 @@ button.status-chip:hover { color: var(--text); border-color: color-mix(in srgb, 
 .pause-pop__btn:disabled { opacity: 0.6; cursor: progress; }
 .pause-pop__btn--stop { color: var(--text); }
 .pause-pop__btn--stop svg { color: var(--stop); }
-.pause-pop[data-state='paused'] .pause-pop__btn:not(.pause-pop__btn--stop) svg { color: var(--warn); }
+.pause-pop[data-state='paused'] .pause-pop__btn svg { color: var(--stop); }
 
 /* Low power / reduced transparency: bars go solid, nothing blurred. */
 .app[data-low-power='true'] > .tabbar.dock, .app[data-low-power='true'] > .topbar { backdrop-filter: none; }
+
+/* ====================== 8.0.1: stage / dock join ====================== */
+/* The scrolling stage ended in a hard horizontal edge right above the dock, so
+ * the last card looked sliced. The stage now fades out over its last 20px and
+ * every view carries enough bottom padding that the final card scrolls fully
+ * clear of the fade. */
+.app > .stage {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+}
+.app .view { padding-bottom: calc(var(--sp-4) + 20px); }
+
+/* Top bar: the Rewards pill sits between the status chip and the icons. */
+.rewards-link--label { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 30px; padding: 0 12px 0 9px; border-radius: var(--r-full); font-size: var(--fs-xs); font-weight: 650; white-space: nowrap; text-decoration: none; }
+.rewards-link--label svg { width: 15px; height: 15px; flex: none; }
+.app > .topbar .rewards-link--label { margin-right: var(--sp-1); }

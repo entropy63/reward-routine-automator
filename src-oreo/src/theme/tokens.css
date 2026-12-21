@@ -197,3 +197,10 @@ body {
     outline-color: Highlight;
   }
 }
+
+/* Glass tiles (Solid tiles off, 8.0.1): clear glass lets the backdrop through,
+ * so text carries a soft halo in the page colour to stay readable on any
+ * backdrop. Set by applyGlass() in theme/glass.ts; never applies to solid tiles. */
+html[data-glass='glass'] :is(.card, .tile, .dash-panel, .finish-card, .page-card, .banners .notice) {
+  text-shadow: var(--tile-text-shadow);
+}

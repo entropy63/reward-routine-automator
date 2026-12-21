@@ -142,6 +142,9 @@ export interface Settings {
   // Off: Bing's own goal is never read or written. On: stats reads adopt it and
   // "Set as goal" also presses Bing's goal button.
   syncBingGoal: boolean
+  // 8.0.1: tiles are opaque (the default). Off = glass: the Glass blur slider then
+  // runs from fully transparent (0) to frosted (max).
+  solidTiles: boolean
 }
 
 // These defaults are captured from the maintainer's own live configuration
@@ -231,6 +234,7 @@ export const DEFAULT_SETTINGS: Settings = {
   bonusLevelUpPts: 420,
   bonusDefaultSearchPts: 210,
   syncBingGoal: false,
+  solidTiles: true,
 }
 
 // A stored settings blob wins key by key over the defaults, so a value the

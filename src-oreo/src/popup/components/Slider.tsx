@@ -12,6 +12,7 @@ export function Slider({
   step = 1,
   suffix,
   ariaLabel,
+  disabled,
 }: {
   value: number
   onCommit: (n: number) => void
@@ -20,6 +21,7 @@ export function Slider({
   step?: number
   suffix?: string
   ariaLabel?: string
+  disabled?: boolean
 }) {
   const [local, setLocal] = useState(value)
   useEffect(() => {
@@ -39,6 +41,7 @@ export function Slider({
         max={max}
         step={step}
         aria-label={ariaLabel}
+        disabled={disabled}
         onChange={(e) => setLocal(Number(e.target.value))}
         onPointerUp={commit}
         onKeyUp={commit}

@@ -199,13 +199,17 @@ export function Settings({
             onCommit={(n) => save({ backgroundBrightness: n })}
           />
         </Row>
-        <Row label="Glass blur" hint="How much cards and navigation frost the backdrop">
+        <Row label="Solid tiles" hint="Opaque cards. Turn off for glass cards you can see the backdrop through">
+          <Switch checked={settings.solidTiles} onChange={(v) => toggle('solidTiles', v)} label="Solid tiles" />
+        </Row>
+        <Row label="Glass blur" hint={settings.solidTiles ? 'Turn off Solid tiles to use it' : '0 = clear glass, higher = more frosted'}>
           <Slider
             value={settings.tileBlur}
             min={0}
             max={30}
             suffix="px"
             ariaLabel="Glass blur"
+            disabled={settings.solidTiles}
             onCommit={(n) => save({ tileBlur: n })}
           />
         </Row>

@@ -55,6 +55,16 @@ export interface PopoverView {
   stop: boolean
 }
 
+/** What a plain click on the Run button does in each mode. Paused = Play = Resume. */
+export function mainClickFor(mode: RunMode): 'run' | 'stop' | 'resume' | 'none' {
+  switch (mode) {
+    case 'idle': return 'run'
+    case 'paused': return 'resume'
+    case 'resuming': return 'none'
+    default: return 'stop'
+  }
+}
+
 /** The popover's content, or null when there is nothing to pause (idle, or a
  * single activity: requestPause only works for a batch or a routine). */
 export function popoverFor(rs: RunState, mode: RunMode, touch: boolean): PopoverView | null {
@@ -62,8 +72,10 @@ export function popoverFor(rs: RunState, mode: RunMode, touch: boolean): Popover
   switch (mode) {
     case 'running': return { state: 'running', label: 'Pause run', hint: '', stop: touch }
     case 'pausing': return { state: 'pausing', label: 'Cancel pause', hint: 'Pausing after the current action', stop: touch }
-    case 'paused': return { state: 'paused', label: 'Resume run', hint: 'Paused', stop: touch }
-    case 'resuming': return { state: 'resuming', label: 'Checking progress…', hint: 'Checking progress', stop: touch }
+    // Paused: the amber Play button itself resumes, so the popover offers only
+    // Stop (no second Resume). Resuming keeps Stop reachable too.
+    case 'paused': return { state: 'paused', label: 'Stop run', hint: 'Paused', stop: false }
+    case 'resuming': return { state: 'resuming', label: 'Checking progress…', hint: 'Checking progress', stop: true }
   }
 }
 

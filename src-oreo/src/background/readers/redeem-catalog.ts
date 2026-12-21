@@ -127,6 +127,7 @@ async function collectCatalog(): Promise<void> {
         }
         if (!(result && result.cards && result.cards.length)) console.warn('Redeem catalog: no cards on the gift-card page.', result && result.dump)
       }
+      if (keep && result && (result as { hidden?: boolean }).hidden) console.warn('Redeem catalog: read in a hidden tab.', all.length, 'cards')
       return (result && result.sections) || []
     }
 
@@ -167,7 +168,23 @@ export async function readRedeemItem(href: string, refresh = false): Promise<{ o
     const [injection] = await withDeadline(
       chrome.scripting.executeScript({ target: { tabId }, func: readSkuValues, args: [HYDRATION_MS + 8000] }),
       HYDRATION_MS + 15000, 'Item reader')
-    const read = (injection && injection.result) as { title?: string; values?: { label: string; points: number | null; available: boolean; href: string }[]; dump?: string } | null
+    let read = (injection && injection.result) as { title?: string; values?: { label: string; points: number | null; available: boolean; href: string }[]; dump?: string; pickerHinted?: boolean; hidden?: boolean } | null
+    // A page that announces "Select an option" but showed no buttons, or a hidden
+    // tab that gave a single value, is an incomplete render, not a one-value item:
+    // reload once and read again with the full budget (8.0.1).
+    if (read && (read.pickerHinted || (read.hidden && (read.values || []).length <= 1))) {
+      console.warn('Redeem item: incomplete render (hidden tab or picker not mounted); reloading once.')
+      await live()
+      await chrome.tabs.reload(tabId)
+      await sleep(1500)
+      await withDeadline(waitForTabComplete(tabId, 15000), 16000, 'Item reload')
+      await live()
+      const [again] = await withDeadline(
+        chrome.scripting.executeScript({ target: { tabId }, func: readSkuValues, args: [HYDRATION_MS + 8000] }),
+        HYDRATION_MS + 15000, 'Item reader (retry)')
+      const second = (again && again.result) as typeof read
+      if (second && (second.values || []).length >= ((read.values || []).length)) read = second
+    }
     const values: SkuValue[] = ((read && read.values) || []).map((v) => ({ ...v, sku: skuFromHref(v.href) }))
     if (!values.some((v) => v.points != null)) {
       console.warn('Redeem item: no prices read.', read && read.dump)

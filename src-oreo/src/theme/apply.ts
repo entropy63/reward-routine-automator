@@ -1,5 +1,6 @@
 import type { Settings } from '../shared/settings.ts'
 import { inkFor } from '../popup/lib/format.ts'
+import { applyGlass } from './glass.ts'
 
 const HEX = /^#?[0-9a-f]{6}$/i
 
@@ -10,7 +11,7 @@ const HEX = /^#?[0-9a-f]{6}$/i
 // one-shot: these tabs don't live long enough across an OS light/dark flip to
 // need the subscription the popup's hook keeps.
 export function applyTheme(
-  settings: Pick<Settings, 'appearance' | 'theme' | 'accentColor' | 'backgroundBrightness' | 'tileBlur'>,
+  settings: Pick<Settings, 'appearance' | 'theme' | 'accentColor' | 'backgroundBrightness' | 'tileBlur' | 'solidTiles'>,
 ): void {
   const root = document.documentElement
   const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -28,14 +29,5 @@ export function applyTheme(
   }
 
   root.style.setProperty('--bg-brightness', String((settings.backgroundBrightness || 100) / 100))
-  root.style.setProperty('--tile-blur', `${settings.tileBlur ?? 10}px`)
-  // 0 blur = a SOLID tile (Oreo default; Gingerbread made it transparent); above it the tint ramps with the blur
-  // so the frost stays visible — see useTheme for the reasoning.
-  const blur = Math.max(0, Number(settings.tileBlur ?? 10))
-  if (blur <= 0) {
-    root.style.setProperty('--tile-tint', 'var(--surface)')
-  } else {
-    const alpha = Math.min(75, Math.round(15 + (blur / 30) * 60))
-    root.style.setProperty('--tile-tint', `color-mix(in srgb, var(--surface) ${alpha}%, transparent)`)
-  }
+  applyGlass(root, settings.tileBlur, settings.solidTiles)
 }

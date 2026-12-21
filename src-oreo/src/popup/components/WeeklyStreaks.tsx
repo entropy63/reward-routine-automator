@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { Stats } from '../../shared/storage.ts'
 import { plainStreakRows } from '../today/model.ts'
 import type { StreakRow } from '../today/model.ts'
@@ -16,7 +17,7 @@ export function WeeklyStreaks({ rows, stats, compact = false }: { rows?: StreakR
       <div className={`streak-week-row${active ? '' : ' streak-week-row--idle'}`} key={key} title={reason || undefined}>
         <span className="streak-week-name">{label}</span>
         <div className="streak-week" role="list" aria-label={`${label}: seven days${active ? '' : ', not counted'}`}>
-          {days.map(day => <span key={day.label} role="listitem" className={`streak-week-segment${day.current ? ' streak-week-segment--current' : ''}`}
+          {days.map((day, index) => <span key={day.label} role="listitem" style={{ '--i': index } as CSSProperties} className={`streak-week-segment${day.current ? ' streak-week-segment--current' : ''}`}
             data-state={day.state} aria-current={day.current ? 'date' : undefined} aria-label={`${day.label}: ${STATUS[day.state]}`} title={`${day.label}: ${STATUS[day.state]}`}>
             <span className="streak-week-mark" aria-hidden="true">{day.state === 'pending' ? '•' : ''}</span>
           </span>)}

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { RunState } from '../src/shared/storage.ts'
 import {
-  runModeOf, chipOf, runProgress, popoverFor, popoverVisible, popoverDelay, pauseCommandFor,
+  runModeOf, chipOf, runProgress, popoverFor, mainClickFor, popoverVisible, popoverDelay, pauseCommandFor,
   POPOVER_OPEN_MS, POPOVER_CLOSE_MS, TOUCH_AUTOCLOSE_MS,
 } from '../src/popup/shell/run-ui.ts'
 
@@ -50,7 +50,8 @@ test('popoverFor: which actions each run mode offers (batch or routine only)', (
   const pausing = popoverFor({ ...batch(), pause: { requestedAt: 1 } }, 'pausing', false)!
   assert.equal(pausing.label, 'Cancel pause')
   assert.match(pausing.hint, /after the current action/)
-  assert.equal(popoverFor({ ...batch(), pause: { requestedAt: 1, effectiveAt: 2 } }, 'paused', false)!.label, 'Resume run')
+  assert.equal(popoverFor({ ...batch(), pause: { requestedAt: 1, effectiveAt: 2 } }, 'paused', true)!.label, 'Stop run')
+  assert.equal(popoverFor({ ...batch(), pause: { requestedAt: 1, effectiveAt: 2 } }, 'paused', true)!.stop, false, 'paused: no duplicate Stop button, the main button is Stop')
   const resuming = popoverFor({ ...batch(), pause: { requestedAt: 1, effectiveAt: 2 } }, 'resuming', false)!
   assert.equal(resuming.label, 'Checking progress…')
   assert.equal(resuming.state, 'resuming')
@@ -86,4 +87,12 @@ test('pauseCommandFor: Alt+Shift+P toggles pause only for a batch or routine', (
   assert.equal(pauseCommandFor(routine()), 'PAUSE_ACTIVITY')
   assert.equal(pauseCommandFor({ ...batch(), pause: { requestedAt: 1 } }), 'RESUME_ACTIVITY')
   assert.equal(pauseCommandFor({ ...batch(), pause: { requestedAt: 1, effectiveAt: 2 } }), 'RESUME_ACTIVITY')
+})
+
+test('mainClickFor: paused Play resumes, running Stop stops', () => {
+  assert.equal(mainClickFor('idle'), 'run')
+  assert.equal(mainClickFor('running'), 'stop')
+  assert.equal(mainClickFor('pausing'), 'stop')
+  assert.equal(mainClickFor('paused'), 'resume')
+  assert.equal(mainClickFor('resuming'), 'none')
 })

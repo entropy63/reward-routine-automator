@@ -89,6 +89,17 @@ const GRID_CONFIG = {
 }
 const CONSTRAINTS = [gridBounds, minMaxSize, DESIGNED_STEPS]
 
+// 8.0.1: the board used to carry a 1080px floor and scroll sideways below it.
+// Now it reflows instead: at 1000px and up it is the 12-column draggable grid;
+// below that the tiles stack in reading order in an auto-fit CSS grid (two
+// columns, then one) so nothing ever scrolls horizontally, down to ~360px.
+// Each tile keeps its designed height. Drag/resize only make sense on the grid,
+// so Edit layout is hidden while stacked (Add widgets stays).
+export const STACK_BELOW_PX = 1000
+export function stackedHeight(h: number): number {
+  return h * GRID_ROW_HEIGHT + (h - 1) * GRID_MARGIN[1]
+}
+
 // Board equality for the storage → state sync: same ids, same seats, same
 // sizes (deep-equal on the five fields that matter).
 function sameBoard(a: RGLItem[], b: RGLItem[]): boolean {
@@ -138,6 +149,8 @@ export const DashboardGrid = memo(function DashboardGrid({ animate }: { animate:
   }
   const [editing, setEditing] = useState(false)
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true })
+  const stacked = mounted && width < STACK_BELOW_PX
+  const stackedBoard = useMemo(() => [...visibleBoard].sort((a, b) => a.y - b.y || a.x - b.x), [visibleBoard])
   // What storage currently says — the persist guard's reference point (a
   // ref so onLayoutChange always compares against the latest read).
   const storedRef = useRef(storedItems)
@@ -177,15 +190,15 @@ export const DashboardGrid = memo(function DashboardGrid({ animate }: { animate:
       <div className="dash-edit-bar">
         <WidgetChooser name="Dashboard widgets" disabled={!visibility.loaded || Boolean(visibility.error)}
           items={PANEL_IDS.map(id => ({ id, title: metaOf(id)!.title, visible: !hidden.has(id) }))} onToggle={changeVisibility} />
-        <button
+        {!stacked && <button
           className={`btn btn--sm dash-edit-toggle${editing ? ' btn--primary' : ''}`}
           aria-pressed={editing}
           title="Drag a tile by its header anywhere on the board; drag its corner grip to resize it (it snaps to its designed sizes)"
           onClick={() => setEditing((v) => !v)}
         >
           {editing ? 'Done' : 'Edit layout'}
-        </button>
-        {editing && (
+        </button>}
+        {editing && !stacked && (
           <button
             className="btn btn--sm dash-reset-toggle"
             title="Restore the default arrangement and sizes"
@@ -209,7 +222,22 @@ export const DashboardGrid = memo(function DashboardGrid({ animate }: { animate:
         {/* `loaded`: chrome.storage answers async — the grid mounts only
          * once the stored doc (or its absence) has actually been read, so
          * the first RGL render is already the real board. */}
-        {loaded && visibility.loaded && mounted && (
+        {loaded && visibility.loaded && stacked && (
+          <GridCtx.Provider value={{ editing: false, hide: id => changeVisibility(id, false), resize: resizeWidget }}>
+            <div className="dash-stack">
+              {stackedBoard.map((item) => {
+                const TileComponent = TILE_COMPONENTS[item.i as keyof typeof TILE_COMPONENTS]
+                if (!TileComponent) return null
+                return (
+                  <div key={item.i} className="dash-stack__item" style={{ minHeight: stackedHeight(item.h) }}>
+                    <TileComponent seat={{ w: item.w, h: item.h }} />
+                  </div>
+                )
+              })}
+            </div>
+          </GridCtx.Provider>
+        )}
+        {loaded && visibility.loaded && mounted && !stacked && (
           <GridCtx.Provider value={{ editing, hide: id => changeVisibility(id, false), resize: resizeWidget }}>
             <GridLayout
               className={`dash-rgl${animate ? '' : ' dash-rgl--still'}`}

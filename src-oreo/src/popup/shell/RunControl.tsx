@@ -5,14 +5,15 @@ import { loadPeak, savePeak } from '../lib/run-peak.ts'
 import { PausePopover } from './PausePopover.tsx'
 import { RunButton } from './RunButton.tsx'
 import {
-  LONG_PRESS_MS, TOUCH_AUTOCLOSE_MS, popoverDelay, popoverFor, popoverVisible, runModeOf, runProgress,
+  LONG_PRESS_MS, TOUCH_AUTOCLOSE_MS, mainClickFor, popoverDelay, popoverFor, popoverVisible, runModeOf, runProgress,
 } from './run-ui.ts'
 
 // The centre of the dock: Run/Stop button + pause popover. Click rules:
 //  - idle: click = run the routine.
-//  - running/paused, mouse or keyboard: click = Stop (unchanged from before).
-//  - touch: a tap opens the popover ([Pause] + [Stop run]) so Stop is never one
-//    accidental tap; a long-press (450ms) opens it too.
+//  - running, mouse or keyboard: click = Stop; the popover offers Pause.
+//  - paused: the amber Play button = Resume; the popover offers Stop run.
+//  - touch while running: a tap opens the popover ([Pause] + [Stop run]) so Stop
+//    is never one accidental tap; a long-press (450ms) opens it too.
 // Popover opens after 150ms of hover (0 for keyboard focus and touch) and
 // closes 250ms after the pointer leaves the wrapper, which includes a bridge
 // zone, so moving up to the Pause button never closes it. Esc closes it.
@@ -107,15 +108,20 @@ export function RunControl({ runState, send }: Props) {
     if (!view) return
     if (view.state === 'running') void send({ type: 'PAUSE_ACTIVITY' })
     else if (view.state === 'pausing') void send({ type: 'RESUME_ACTIVITY' }) // cancels the request
-    else if (view.state === 'paused') {
-      setResuming(true)
-      void send({ type: 'RESUME_ACTIVITY' }).then((r) => { if (!r.ok) setResuming(false) }, () => setResuming(false))
-    }
+    else if (view.state === 'paused') stop()
+  }
+
+  function resume() {
+    setResuming(true)
+    void send({ type: 'RESUME_ACTIVITY' }).then((r) => { if (!r.ok) setResuming(false) }, () => setResuming(false))
   }
 
   function onClick() {
     if (longPress.current.fired) { longPress.current.fired = false; return }
-    if (mode === 'idle') return run()
+    const action = mainClickFor(mode)
+    if (action === 'run') return run()
+    if (action === 'resume') return resume()
+    if (action === 'none') return
     if ((pointer.current === 'touch' || pointer.current === 'pen') && available) { setTouch((v) => !v); return }
     stop()
   }

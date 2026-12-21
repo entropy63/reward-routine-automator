@@ -4,7 +4,7 @@ import type { RunMode } from './types.ts'
 
 // The centre dock button: gradient rounded square, 56x56. Idle = Play (run the
 // routine), running = red Stop with a progress ring and an "N left" badge,
-// paused = amber, ring frozen. Purely presentational: <RunControl/> owns the
+// paused = amber Play that resumes, ring frozen. Purely presentational: <RunControl/> owns the
 // click rules and the pause popover. Names the tests expect: "Run the routine"
 // / "Stop run".
 export interface RunButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
@@ -25,8 +25,8 @@ export function RunButton({ mode, progress = 0, left, ref, ...rest }: RunButtonP
       ref={ref}
       className="run-btn"
       data-mode={mode}
-      aria-label={active ? 'Stop run' : 'Run the routine'}
-      title={paused ? 'Stop run (use the pop-up to resume)' : active ? 'Stop run' : 'Run the routine'}
+      aria-label={paused ? 'Resume run' : active ? 'Stop run' : 'Run the routine'}
+      title={paused ? 'Resume run (hover for Stop)' : active ? 'Stop run' : 'Run the routine'}
       {...rest}
     >
       {active && (

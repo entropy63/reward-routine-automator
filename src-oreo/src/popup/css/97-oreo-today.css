@@ -78,9 +78,19 @@
 .weekly-streaks { display: flex; flex-direction: column; gap: 10px; }
 .streak-week-row { display: grid; grid-template-columns: 82px minmax(0, 1fr) 70px; align-items: center; gap: 10px; min-width: 0; }
 .streak-week-name { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.streak-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.streak-week { --streak-gap: 4px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--streak-gap); }
 .streak-week-segment { display: grid; place-items: center; height: 12px; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--text) 16%, var(--surface-2)); color: var(--surface); font-size: 9px; line-height: 1; }
-.streak-week-segment[data-state='completed'] { background: var(--grad); }
+/* ONE gradient across the whole 7-day track (8.0.1): every completed day shows its own
+ * slice of the same track-wide gradient instead of restarting the colours per cell.
+ * background-size = the whole track (7 cells + 6 gaps); the position walks one cell
+ * (+gap) per day, i.e. i/6 of the overflow. */
+.streak-week-segment[data-state='completed'] {
+  background-image: var(--grad);
+  background-size: calc(700% + 6 * var(--streak-gap)) 100%;
+  background-position: calc(var(--i, 0) * 100% / 6) 0;
+  background-repeat: no-repeat;
+  background-color: transparent;
+}
 .streak-week-segment[data-state='pending'] { background: var(--warn); }
 .streak-week-segment[data-state='future'] { background: color-mix(in srgb, var(--text) 11%, var(--surface-2)); }
 .streak-week-segment[data-state='unknown'] { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent); }
@@ -144,3 +154,12 @@
 .banners .notice-body { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; overflow: hidden; text-overflow: ellipsis; }
 .banners .notice-body .banner-btn { margin-top: 0; }
 .banners .notice-dismiss { color: var(--text-dim); }
+
+/* ---------- 8.0.1 fixes ---------- */
+/* Equal-height rows: tiles in one row (Search points + Goal) stretch to the
+ * taller one, and their content sits in the vertical middle. */
+.today-widget-grid { align-items: stretch; }
+.popup-widget { display: flex; flex-direction: column; }
+.popup-widget > .tile { flex: 1 1 auto; }
+.tile--half > :is(.search, .goalbox, .points) { flex: 1 1 auto; justify-content: center; }
+.tile--half > .search--compact, .tile--half > .goalbox--compact { justify-content: center; }

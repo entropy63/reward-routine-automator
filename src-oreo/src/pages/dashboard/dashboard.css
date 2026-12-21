@@ -41,7 +41,6 @@ body {
   z-index: 1;
   width: 100%;
   box-sizing: border-box;
-  min-width: 1080px;
   padding: 72px 28px 40px;
 }
 .dash-grid {

@@ -1,3 +1,4 @@
+import { applyGlass } from '../../theme/glass.ts'
 import { useLayoutEffect } from 'react'
 import type { Settings } from '../../shared/settings.ts'
 import { inkFor } from '../lib/format.ts'
@@ -12,9 +13,9 @@ const HEX = /^#?[0-9a-f]{6}$/i
 // the CSS so an unset variable is just the default look. Kept in one effect so
 // the <html> attributes and inline vars never disagree.
 export function useTheme(
-  settings: Pick<Settings, 'appearance' | 'theme' | 'accentColor' | 'backgroundBrightness' | 'tileBlur'>,
+  settings: Pick<Settings, 'appearance' | 'theme' | 'accentColor' | 'backgroundBrightness' | 'tileBlur' | 'solidTiles'>,
 ): void {
-  const { appearance, theme, accentColor, backgroundBrightness, tileBlur } = settings
+  const { appearance, theme, accentColor, backgroundBrightness, tileBlur, solidTiles } = settings
 
   useLayoutEffect(() => {
     const root = document.documentElement
@@ -38,19 +39,7 @@ export function useTheme(
       }
 
       root.style.setProperty('--bg-brightness', String((backgroundBrightness || 100) / 100))
-      root.style.setProperty('--tile-blur', `${tileBlur ?? 10}px`)
-      // 0 blur = a SOLID tile (Oreo default; Gingerbread made it transparent). Above 0, the surface tint ramps
-      // WITH the blur: a 90%-opaque tint hides the very blur this knob dials
-      // (the "I don't see a difference" report), so a light blur is also a
-      // clear, barely-tinted tile, and only a heavily frosted one approaches
-      // the old solid look.
-      const blur = Math.max(0, Number(tileBlur ?? 10))
-      if (blur <= 0) {
-        root.style.setProperty('--tile-tint', 'var(--surface)')
-      } else {
-        const alpha = Math.min(75, Math.round(15 + (blur / 30) * 60))
-        root.style.setProperty('--tile-tint', `color-mix(in srgb, var(--surface) ${alpha}%, transparent)`)
-      }
+      applyGlass(root, tileBlur, solidTiles)
     }
 
     apply()
@@ -59,5 +48,5 @@ export function useTheme(
       media.addEventListener('change', apply)
       return () => media.removeEventListener('change', apply)
     }
-  }, [appearance, theme, accentColor, backgroundBrightness, tileBlur])
+  }, [appearance, theme, accentColor, backgroundBrightness, tileBlur, solidTiles])
 }

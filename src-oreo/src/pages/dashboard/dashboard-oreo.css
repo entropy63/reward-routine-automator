@@ -70,7 +70,7 @@
   background: none;
   backdrop-filter: none;
   box-shadow: none;
-  max-width: calc(100vw - 420px);
+  max-width: none;
   flex-wrap: nowrap;
 }
 .dash-board { padding-top: calc(var(--bar-h) + var(--sp-4)); }
@@ -134,3 +134,48 @@
   .react-grid-item > .dash-panel, .chart-bar, .dash-topstatus__chip { animation: none !important; }
 }
 [data-low-power] .react-grid-item > .dash-panel, [data-low-power] .chart-bar { animation: none !important; }
+
+/* ---------- responsive board (8.0.1) ---------- */
+/* No fixed min-width: at 1000px and up the board is the 12-column grid; below
+ * that the tiles stack (GridLayout.tsx) in an auto-fit grid, two columns then
+ * one, down to ~360px, with no horizontal scrollbar. */
+html, body { overflow-x: hidden; }
+.dash-stack {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: var(--sp-4);
+}
+.dash-stack__item { display: flex; min-width: 0; }
+.dash-stack__item > .dash-panel { flex: 1; min-width: 0; }
+@media (max-width: 1000px) { .dash-board { padding: calc(var(--bar-h) + var(--sp-4)) var(--sp-4) var(--sp-6); } }
+@media (max-width: 480px) { .dash-board { padding-inline: var(--sp-3); } }
+
+/* The fixed edit bar + gear own the bar's right edge, so the bar reserves their
+ * room (the Edit layout button only exists on the 12-column grid, 1000px+) and
+ * sheds labels as it narrows instead of running under them. */
+.dash-topstatus { padding-right: 330px; overflow: hidden; }
+.dash-topstatus .rewards-link--label { height: 32px; white-space: nowrap; }
+@media (max-width: 1000px) { .dash-topstatus { padding-right: 176px; } }
+@media (max-width: 640px) {
+  .dash-topstatus { gap: var(--sp-2); }
+  .dash-topstatus .rewards-link--label { padding: 0; width: 34px; height: 34px; justify-content: center; }
+  .dash-topstatus .rewards-link--label span { display: none; }
+  .dash-points-chip__label { display: none; }
+}
+@media (max-width: 480px) {
+  .dash-brand__name, .dash-points-chip { display: none; }
+  .dash-topstatus { padding-inline: var(--sp-3) 170px; }
+  .dash-gear { right: var(--sp-3); }
+  .dash-edit-bar { right: calc(var(--sp-3) + 40px); }
+}
+
+/* ---------- spacing pass (8.0.1): Run controls on the 4/8px scale ---------- */
+/* Every group in the stack is one --sp-2 apart, every row inside a group is one
+ * --sp-2 apart, a label sits --sp-1 above its control. No per-class margins
+ * (they were what made the gaps uneven). */
+.dash-controls { gap: var(--sp-2); }
+.dash-controls .field { margin: 0; gap: var(--sp-1); }
+.dash-controls .field--row { gap: var(--sp-2); }
+.dash-controls .btn-row, .dash-controls .action-grid { margin: 0; gap: var(--sp-2); }
+.dash-controls-airy .dash-controls { gap: var(--sp-3); }
+.dash-controls-airy .dash-controls .field { margin: 0; gap: var(--sp-2); }

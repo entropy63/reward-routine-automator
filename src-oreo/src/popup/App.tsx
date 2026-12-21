@@ -35,9 +35,10 @@ import {
   PlayIcon,
   RedoIcon,
   RefreshIcon,
-  RewardsIcon,
   WidgetEditIcon,
 } from './components/icons.tsx'
+
+import { RewardsLink } from './components/RewardsLink.tsx'
 
 type Tab = 'today' | 'redeem' | 'activity'
 // Views that sit over the tab the person came from: Settings (a dock tab) and
@@ -124,7 +125,6 @@ export function App() {
     setWidgetEditing(activeTab !== 'today' || overlay !== null || !widgetEditing)
   }
   const menu: MenuItem[] = [
-    { id: 'rewards', label: 'Open Bing Rewards', href: 'https://rewards.bing.com/dashboard', icon: <RewardsIcon aria-hidden="true" /> },
     { id: 'run-options', label: 'Run options', onSelect: shell.openRunOptions, icon: <PlayIcon aria-hidden="true" /> },
     { id: 'customize', label: 'Customize widgets', onSelect: toggleEditing, pressed: widgetEditing, icon: <WidgetEditIcon aria-hidden="true" /> },
     { id: 'refresh', label: 'Refresh stats', onSelect: shell.refreshStats, icon: <RefreshIcon aria-hidden="true" /> },
@@ -168,6 +168,7 @@ export function App() {
            * visible, not dev-gated — it is the extension's analytics surface,
            * the same data the popup shows, at full size. The worker opens it
            * in a foreground tab (OPEN_DASHBOARD). */}
+          <RewardsLink label short />
           <button className="icon-btn" onClick={() => send({ type: 'OPEN_DASHBOARD' })} aria-label="Open the dashboard" title="Open the full-screen dashboard">
             <LayoutDashboardIcon />
           </button>

@@ -71,10 +71,13 @@ export function readCatalogCards(timeoutMs) {
       // wait a beat, and call it finished after the count holds for 3 polls.
       if (cards.length === lastCount && cards.length > 0) stable++;
       else { stable = 0; lastCount = cards.length; }
-      if (stable >= 3 || done) {
+      // 5 steady polls (2s): a background tab renders slowly, and 3 ended a read
+      // while the lazy list was still filling in.
+      if (stable >= 5 || done) {
         const main = document.querySelector("main") || document.body;
         resolve({
           cards,
+          hidden: document.visibilityState === "hidden",
           sections: sections(),
           dump: cards.length ? "" : (main ? main.outerHTML.slice(0, 1500) : "")
         });
@@ -185,6 +188,10 @@ export function readSkuValues(timeoutMs) {
     resolve({
       title,
       values,
+      // For the worker's retry decision: did the page announce an option list we never found,
+      // and was it rendered in a hidden (background) tab?
+      pickerHinted: !buttons.length && WANTS_PICKER.test((main && main.innerText) || ""),
+      hidden: document.visibilityState === "hidden",
       dump: values.some(v => v.points != null) ? "" : (main ? main.outerHTML.slice(0, 1500) : "")
     });
   });

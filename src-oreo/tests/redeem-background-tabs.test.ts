@@ -7,7 +7,8 @@ import { createContext, runInContext } from 'node:vm'
 // 6.12.0 live bug: the popup closed whenever a redeem read ran, because the
 // reader's tab was active. Reads must open background tabs and never touch
 // window focus; only the user-confirmed press may use an active tab.
-function harness() {
+function harness(skuResults: any[] = []) {
+  const reloads: number[] = []
   const created: { url: string; active: boolean }[] = []
   const calls: string[] = []
   const saved: Record<string, any> = {}
@@ -27,16 +28,17 @@ function harness() {
     skuFromHref: (h: string) => (/(\d+)$/.exec(h) || [])[1] || '',
     readCatalogCards: catalogCards, readSkuValues: skuValues, pressRedeemNow: () => {}, pressBingGoalButton: () => {},
     chrome: {
-      tabs: { update: async () => { calls.push('tabs.update') }, create: async () => { calls.push('tabs.create') } },
+      tabs: { reload: async (id: number) => { reloads.push(id) }, update: async () => { calls.push('tabs.update') }, create: async () => { calls.push('tabs.create') } },
       windows: { update: async () => { calls.push('windows.update') }, create: async () => { calls.push('windows.create') } },
       scripting: { executeScript: async (args: any) => {
         if (args.func === catalogCards) return [{ result: { cards: [{ text: 'Roblox 1 pts', href: '/redeem/sku/1', disabled: false }], sections: [{ href: '/redeem/sa/shop', kind: 'shop' }, { href: '/redeem/sa/donate', kind: 'donate' }] } }]
+        if (skuResults.length) return [{ result: skuResults.shift() }]
         return [{ result: { title: 'X', values: [{ label: '', points: 5, available: true, href: '/redeem/sku/9' }] } }]
       } },
     } })
   const source = readFileSync(new URL('../src/background/readers/redeem-catalog.ts', import.meta.url), 'utf8')
   runInContext(stripTypeScriptTypes(source).replace(/^import\s[\s\S]*?from\s+['"][^'"]+['"]\s*;?\s*$/gm, '').replace(/^export /gm, ''), context)
-  return { created, calls, saved, run: (code: string) => runInContext(code, context) as Promise<any> }
+  return { created, calls, saved, reloads, run: (code: string) => runInContext(code, context) as Promise<any> }
 }
 
 test('catalog read uses background tabs only, visits only the gift-card page and keeps only its cards', async () => {
@@ -53,4 +55,21 @@ test('item read uses a background tab and never focuses a window', async () => {
   await h.run("readRedeemItem('/redeem/sku/9', true)")
   assert.deepEqual(h.created.map((t) => t.active), [false])
   assert.deepEqual(h.calls.filter((c) => c.startsWith('windows.')), [])
+})
+
+test('a hidden tab that shows one value is reloaded once and the fuller read wins', async () => {
+  const one = { title: 'Amazon', hidden: true, values: [{ label: '', points: 18660, available: true, href: '/redeem/sku/1' }] }
+  const three = { title: 'Amazon', hidden: false, values: [50, 100, 200].map((n, i) => ({ label: `${n} Gift Card`, points: n * 373, available: true, href: `/redeem/sku/${i}` })) }
+  const h = harness([one, three])
+  await h.run("readRedeemItem('/redeem/sku/9', true)")
+  assert.equal(h.reloads.length, 1)
+  assert.equal(h.saved.redeemCatalog.details['9'].values.length, 3)
+  assert.deepEqual(h.created.map((t) => t.active), [false], 'the retry reuses the same background tab')
+})
+
+test('a complete read is not reloaded', async () => {
+  const three = { title: 'Amazon', hidden: true, values: [1, 2, 3].map((n) => ({ label: `${n}`, points: n, available: true, href: `/redeem/sku/${n}` })) }
+  const h = harness([three])
+  await h.run("readRedeemItem('/redeem/sku/9', true)")
+  assert.equal(h.reloads.length, 0)
 })
