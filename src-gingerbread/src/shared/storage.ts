@@ -263,6 +263,14 @@ export interface RoutineState {
   startedAt?: number
   historyId?: string
   recoveryActions?: number
+  // 6.12.0 (tougher runs): steps not yet finished, the in-flight one first, so a
+  // paused worker's routine resumes where it stopped. resumeCount caps retries,
+  // windowId is the window the run works in, interruptedReason says why a run
+  // was handed to final verification instead of resumed.
+  stepQueue?: string[]
+  resumeCount?: number
+  windowId?: number
+  interruptedReason?: string
 }
 
 export interface Captures {

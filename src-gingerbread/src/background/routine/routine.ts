@@ -8,7 +8,7 @@
 import { localDayKey } from '../core/day.ts'
 import { getSettings } from '../../shared/settings.ts'
 import type { Settings, StepId } from '../../shared/settings.ts'
-import { readRunState, updateRunState, currentStopEpoch, consumeRoutine, pauseBoundary, reserveRecoveryActions } from '../core/run-state.ts'
+import { readRunState, updateRunState, currentStopEpoch, consumeRoutine, pauseBoundary, reserveRecoveryActions, claimRoutineResume } from '../core/run-state.ts'
 import { holdKeepAlive, releaseKeepAlive } from '../core/keepalive.ts'
 import { sleep } from '../core/delays.ts'
 import { closeTabs, closeOtherDashboardTabs, closeBingRewardsTabs } from '../core/tabs.ts'
@@ -486,7 +486,7 @@ async function runStartupSequenceOwned(
       await recordRunEvent(historyId, id, 'paused', 'Waiting at an action boundary')
       return 'ran'
     }
-    await renewOriginalStepLease(myEpoch)
+    await renewOriginalStepLease(myEpoch, queue.slice(i))
 
     // Skip-when-done: a step whose today's read already shows complete never
     // runs — no search batch at 60/60, no claim at 0 pending. Checked before
@@ -547,10 +547,13 @@ async function runStartupSequenceOwned(
 let pendingTailInFlight = false
 let routineFinishInFlight = false
 
-async function renewOriginalStepLease(epoch: number): Promise<void> {
+async function renewOriginalStepLease(epoch: number, unfinished?: string[]): Promise<void> {
   await updateRunState(state => {
     if (state.stopEpoch === epoch && state.routine && !state.routine.recovering) {
       state.routine.ownerUntilAt = Date.now() + ORIGINAL_STEP_LEASE_MS
+      // 6.12.0: the steps still to do, in-flight one first, so a worker that
+      // pauses mid-step resumes here instead of skipping to final verification.
+      if (unfinished) state.routine.stepQueue = [...unfinished]
     }
   })
 }
@@ -563,18 +566,22 @@ async function recoverInterruptedOriginalRoutine(): Promise<boolean> {
   if (state.pause) return false
   if (!state.routine || state.routine.recovering || state.batch ||
       Number(state.routine.ownerUntilAt || 0) > Date.now()) return false
-  let claimed = false
-  await updateRunState(s => {
-    if (s.stopEpoch !== state.stopEpoch || !s.routine || s.routine.recovering || s.batch ||
-        Number(s.routine.ownerUntilAt || 0) > Date.now()) return
-    s.routine.recovering = true
-    s.routine.pendingSteps = []
-    s.activity = null // this owner belonged to the expired worker
-    s.captures.capturing = []
-    claimed = true
-  })
-  if (claimed) await endRoutine()
-  return claimed
+  // 6.12.0: resume from the current step when the run is young and has not
+  // been resumed too often; otherwise hand it to final verification with the
+  // reason on record. The claim is atomic (core/run-state.ts), so two wake-ups
+  // never both act.
+  const decision = await claimRoutineResume(ORIGINAL_STEP_LEASE_MS)
+  if (decision.action === 'resume') {
+    await recordRunEvent(state.routine.historyId, 'routine', 'resumed', `Resumed after the worker paused: ${decision.steps.join(', ')}`)
+    await runPendingStartupSteps()
+    return true
+  }
+  if (decision.action === 'interrupt') {
+    await recordRunEvent(state.routine.historyId, 'routine', 'interrupted', decision.reason)
+    await endRoutine()
+    return true
+  }
+  return false
 }
 
 async function runQueuedStartupSteps(): Promise<void> {
@@ -598,6 +605,9 @@ async function runQueuedStartupSteps(): Promise<void> {
     })
     if (!claimed) return
     await renewOriginalStepLease(myEpoch)
+    await updateRunState(s => {
+      if (s.stopEpoch === myEpoch && s.routine) s.routine.stepQueue = [id, ...s.routine.pendingSteps]
+    })
     const step = STARTUP_STEPS[id]
     const settings = await getSettings()
     if (!step || !settings[step.enabledKey]) continue

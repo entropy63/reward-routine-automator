@@ -19,6 +19,7 @@ import { sleep } from './delays.ts'
 import { setLastTabAction, STEP_LABEL } from './log.ts'
 import { isDashboardUrl, pickFinishSweep } from '../pure/finish-sweep.ts'
 import { createNormalTab } from './normal-tabs.ts'
+import { decideWindowClose, ROUTINE_TAB_HOLD, ROUTINE_TAB_RELEASE } from '../pure/run-resume.ts'
 
 // The capture bookkeeping's id: a startup StepId OR a synthetic one for
 // features outside the routine (src-donut used the plain string "coupons" the
@@ -45,6 +46,7 @@ export async function recordOpenedTab(created: chrome.tabs.Tab | number): Promis
   const tab = typeof created === 'number' ? await chrome.tabs.get(created).catch(() => null) : created
   if (tab?.id == null || tab.openerTabId == null) return
   const tabId = tab.id
+  if (tab.openerTabId != null && tab.windowId != null) void holdIfOurs(tabId, tab.openerTabId)
   return updateRunState((state) => {
     if (!state.captures.capturing.length) return
     for (const stepId of state.captures.capturing) {
@@ -59,6 +61,7 @@ export async function recordOpenedTab(created: chrome.tabs.Tab | number): Promis
 // reuse a tab, and a reused tab never fires onCreated.
 export function claimTab(stepId: CaptureId, tabId: number | null): Promise<unknown> {
   if (tabId == null) return Promise.resolve()
+  void holdRoutineTab(tabId).then(() => chrome.tabs.get(tabId)).then(t => noteRoutineWindow(t.windowId)).catch(() => {})
   return updateRunState((state) => {
     const ids = state.captures.opened[stepId] || []
     if (ids.includes(tabId)) return
@@ -135,6 +138,8 @@ export async function ensureBingTab(existingTabId: number | null, _background = 
       // it somewhere else since the last batch.
       if (tab && String(tab.url || '').startsWith('https://www.bing.com/')) {
         await chrome.tabs.update(existingTabId, { url: 'https://www.bing.com/', active: true })
+        await holdRoutineTab(existingTabId)
+        await noteRoutineWindow(tab.windowId)
         return existingTabId
       }
     } catch {
@@ -143,7 +148,78 @@ export async function ensureBingTab(existingTabId: number | null, _background = 
   }
 
   const tab = await createNormalTab('https://www.bing.com/')
+  await holdRoutineTab(tab.id as number)
+  await noteRoutineWindow(tab.windowId)
   return tab.id as number
+}
+
+// ---------- Tougher runs (6.12.0): tab hold and window watch ----------
+
+// A run is live when a routine or a search batch owns the document. Anything
+// else (a manual read tab, the user's own tabs) is never muted or pinned down.
+async function runIsLive(): Promise<boolean> {
+  const state = await readRunState()
+  return !!(state.routine || state.batch)
+}
+
+// Mute the tab and tell Memory Saver to leave it alone. Best-effort: a tab the
+// user already closed must not fail a step.
+export async function holdRoutineTab(tabId: number): Promise<void> {
+  try {
+    if (!(await runIsLive())) return
+    await chrome.tabs.update(tabId, { ...ROUTINE_TAB_HOLD })
+  } catch {
+    // tab gone
+  }
+}
+
+async function holdIfOurs(tabId: number, openerTabId: number): Promise<void> {
+  const state = await readRunState()
+  const ours = Object.values(state.captures.opened).some(ids => ids.includes(openerTabId))
+  if (ours) await holdRoutineTab(tabId)
+}
+
+// Give every tab the run held back its normal behaviour. Stop leaves tabs
+// open on purpose, so they must not stay muted or undiscardable forever.
+export async function releaseRoutineTabs(): Promise<void> {
+  const state = await readRunState()
+  const ids = new Set<number>(state.routine?.pendingTabs || [])
+  for (const list of Object.values(state.captures.opened)) for (const id of list) ids.add(id)
+  if (state.batch?.tabId != null) ids.add(state.batch.tabId)
+  await Promise.all([...ids].map(id => chrome.tabs.update(id, { ...ROUTINE_TAB_RELEASE }).catch(() => {})))
+}
+
+// The first normal window the run touches is "the routine's window". The tab
+// helpers call this; only the first window sticks, and only for a live routine.
+export async function noteRoutineWindow(windowId: number | undefined): Promise<void> {
+  if (windowId == null) return
+  try {
+    const win = await chrome.windows.get(windowId)
+    if (win.type !== 'normal') return
+  } catch {
+    return
+  }
+  await updateRunState(state => {
+    if (state.routine && state.routine.windowId == null) state.routine.windowId = windowId
+  })
+}
+
+// Windows the run is closing on purpose; their onRemoved is not a user Stop.
+const selfClosingWindows = new Set<number>()
+export function markWindowSelfClosing(windowId: number): void {
+  selfClosingWindows.add(windowId)
+  setTimeout(() => selfClosingWindows.delete(windowId), 30_000)
+}
+
+// Wired to chrome.windows.onRemoved. `stop` is the entry point's own Stop
+// sequence, so a window close and the Stop button end a run the same way.
+export async function handleRoutineWindowRemoved(windowId: number, stop: () => Promise<void>): Promise<void> {
+  const state = await readRunState()
+  if (!state.routine) return
+  if (decideWindowClose(windowId, state.routine.windowId, selfClosingWindows) === 'stop') {
+    console.log('Routine window was closed: stopping the run.')
+    await stop()
+  }
 }
 
 // ---------- Closing ----------
@@ -165,7 +241,7 @@ async function keepWindowsAlive(closingIds: number[], windowIds: Iterable<number
       // behind, and the keep-alive tab opens ACTIVE, stealing focus.
       try {
         const win = await chrome.windows.get(windowId)
-        if (win.type !== 'normal') continue
+        if (win.type !== 'normal') { markWindowSelfClosing(windowId); continue }
       } catch {
         continue // the window is already going away
       }

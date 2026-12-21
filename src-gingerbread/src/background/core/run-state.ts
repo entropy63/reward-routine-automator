@@ -18,6 +18,7 @@
 import type { Captures, RightSizeRun, RoutineState, RunState, SkippedStep } from '../../shared/storage.ts'
 import { KEYS } from '../../shared/storage.ts'
 import { localDayKey } from './day.ts'
+import { decideRoutineResume, type ResumeDecision } from '../pure/run-resume.ts'
 
 // The parsing boundary reads an untrusted, possibly half-written blob, so it
 // works in `any` and hands back a fully-typed RunState — every field below is
@@ -103,6 +104,10 @@ export async function readRunState(): Promise<RunState> {
         ...(Number.isFinite(stored.routine.startedAt) ? { startedAt: Math.max(0, stored.routine.startedAt) } : {}),
         ...(typeof stored.routine.historyId === 'string' ? { historyId: stored.routine.historyId.slice(0, 100) } : {}),
         ...(Number.isFinite(stored.routine.recoveryActions) ? { recoveryActions: Math.max(0, Math.floor(stored.routine.recoveryActions)) } : {}),
+        ...(Array.isArray(stored.routine.stepQueue) ? { stepQueue: stored.routine.stepQueue.filter((id: unknown): id is string => typeof id === 'string') } : {}),
+        ...(Number.isFinite(stored.routine.resumeCount) ? { resumeCount: Math.max(0, Math.floor(stored.routine.resumeCount)) } : {}),
+        ...(Number.isSafeInteger(stored.routine.windowId) ? { windowId: stored.routine.windowId } : {}),
+        ...(typeof stored.routine.interruptedReason === 'string' ? { interruptedReason: stored.routine.interruptedReason.slice(0, 200) } : {}),
       }
     : null
 
@@ -260,4 +265,37 @@ export function consumeRoutine(expectedEpoch?: number): Promise<RoutineState | n
   })
   writeChain = run.catch(() => {})
   return run
+}
+
+// ---------- Resume after the worker pauses (6.12.0) ----------
+//
+// ONE atomic decide-and-claim. The decision is made on the document as it is
+// INSIDE the write chain, so two wake-ups racing (alarm + onStartup, or a
+// restore + a popup command) cannot both resume: the loser reads
+// recovering=true and gets 'wait'. That is the "one run at a time, guarded
+// across resumes" rule.
+//   resume    -> the unfinished steps become the pending queue, the lease is
+//                renewed, the resume is counted; the caller runs the queue.
+//   interrupt -> the queue is emptied and the reason recorded; the caller
+//                goes to final verification, as before 6.12.0.
+export async function claimRoutineResume(leaseMs: number, now = Date.now()): Promise<ResumeDecision> {
+  let result: ResumeDecision = { action: 'none' }
+  await updateRunState(state => {
+    const routine = state.routine
+    if (state.pause || state.batch || !routine) { result = { action: routine ? 'wait' : 'none' }; return }
+    result = decideRoutineResume(routine, now)
+    if (result.action === 'resume') {
+      routine.resumeCount = (routine.resumeCount || 0) + 1
+      routine.recovering = true
+      routine.pendingSteps = [...result.steps]
+      routine.ownerUntilAt = now + leaseMs
+    } else if (result.action === 'interrupt') {
+      routine.recovering = true
+      routine.pendingSteps = []
+      routine.interruptedReason = result.reason
+    } else return
+    state.activity = null // that owner belonged to the expired worker
+    state.captures.capturing = []
+  })
+  return result
 }
