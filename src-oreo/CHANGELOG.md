@@ -1,3 +1,21 @@
+# Oreo changelog
+
+8.0.0: Oreo = the Gingerbread 6.12.0 engine under a new look. A separate extension
+(own folder `src-oreo/`, own id, own zip `Reward Routine Automator — Oreo V8.0.0.zip`,
+own updater). Gingerbread stays as it was.
+- Foundation (this entry): navy base, violet-to-cyan accent pair (new default theme
+  "Oreo"; the 8 old themes and all backdrops still work), design tokens for
+  spacing/type/radii, solid tiles by default (Glass blur is optional), bars get a
+  solid backing by default, clearer faint text (4.5:1 or better), one global
+  keyboard focus ring.
+- Move your data from Gingerbread: Settings > Export backup there, Restore in
+  Oreo (Oreo reads Gingerbread backups). Turn Gingerbread's automation off so two
+  builds do not run the routine twice. Shortcuts are set per extension at
+  chrome://extensions/shortcuts.
+- Screens are rebuilt in later 8.0.0 work packages; this entry covers the base.
+
+(Entries below are Gingerbread's history, kept as the engine's record.)
+
 # Gingerbread changelog
 
 Moved verbatim from the comments in `manifest.config.ts` (6.12.0). Newest first. Entries keep their original wording; the lines were `// ` comments.

@@ -6,8 +6,8 @@ const assert = require('node:assert/strict');
 const { inflateSync } = require('node:zlib');
 const { browserOptions, browserName } = require('./browser-fixture.cjs');
 (async () => {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'gingerbread-ui-check-'));
-  const output = process.env.GINGERBREAD_UI_EVIDENCE || fs.mkdtempSync(path.join(os.tmpdir(), 'gingerbread-ui-evidence-'));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'oreo-ui-check-'));
+  const output = process.env.OREO_UI_EVIDENCE || fs.mkdtempSync(path.join(os.tmpdir(), 'oreo-ui-evidence-'));
   fs.mkdirSync(output, {recursive: true});
   let context;
   try {
@@ -611,7 +611,7 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     console.log(JSON.stringify({passed:true,browser:browserName(),version:JSON.parse(fs.readFileSync(path.join(build,'manifest.json'),'utf8')).version,popupWidgetsAddRemoveResize:true,dashboardWidgetsAddRemoveResize:true,emptyLayoutAndReset:true,toolbarWidgetEditing:true,sevenSegmentEvidence:true,completedSegmentsOmitChecks:true,sharedHistory:true,glassBlurRealSlider:true,independentFullWidthBarriers:true,renderedContentUnderBothBars:true,floatingGlassPreserved:true,compactTransparentDock:true,hiddenScrollbarsRetainScrolling:true,compactDismissibleNotices:true,dismissalsSurviveReopen:true,newNewsAndUpdateReappear:true,previewIsolated:true,rewardsLinksOnAllThreeSurfaces:true,narrowFinishActions:true,backupRoundtrip:true,ordersExcludedByDefault:true,mergePreservesCurrent:true,recoveryBackup:true,oneFinishBackground:true,finishFocusTrap:true,liveLowPower:true,liveTheme:true,reducedMotion:true,hiddenMotionPaused:true,storageErrorRetry:true,commandErrorsVisible:true,output}));
   } finally {
     if(context)await context.close();
-    if(!path.resolve(profile).startsWith(path.resolve(os.tmpdir())+path.sep)||!path.basename(profile).startsWith('gingerbread-ui-check-'))throw Error('Unsafe cleanup path');
+    if(!path.resolve(profile).startsWith(path.resolve(os.tmpdir())+path.sep)||!path.basename(profile).startsWith('oreo-ui-check-'))throw Error('Unsafe cleanup path');
     fs.rmSync(profile,{recursive:true,force:true});
   }
 })().catch(error=>{console.error(error);process.exitCode=1});

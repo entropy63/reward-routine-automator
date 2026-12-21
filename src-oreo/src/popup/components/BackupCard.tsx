@@ -41,11 +41,11 @@ export function BackupCard() {
         <div className="backup-actions">
           <button className="btn" disabled={busy} onClick={() => perform(async () => { downloadBackup(await readBackup(includeOrders)); setMessage('Backup downloaded.') })}>Export backup</button>
           <button className="btn" disabled={busy} onClick={() => input.current?.click()}>Choose backup</button>
-          <input ref={input} type="file" accept=".json,application/json" aria-label="Choose Gingerbread backup" className="backup-file" onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = '' }} />
+          <input ref={input} type="file" accept=".json,application/json" aria-label="Choose Oreo backup" className="backup-file" onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = '' }} />
         </div>
         {preview && <div className="backup-preview">
           <h3>Review restore</h3>
-          <p className="set-hint">Gingerbread {preview.extensionVersion} · {new Date(preview.createdAt).toLocaleString()}</p>
+          <p className="set-hint">Backup from version {preview.extensionVersion} · {new Date(preview.createdAt).toLocaleString()}</p>
           <ul>
             <li>{Object.keys(preview.settings).length} saved preferences</li>
             {Object.entries(preview.data).map(([key, value]) => <li key={key}>{LABELS[key]}{Array.isArray(value) ? ` · ${value.length} entries` : ''}</li>)}

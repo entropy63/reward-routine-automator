@@ -1,1 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 24 24"><rect x=".5" y=".5" width="23" height="23" rx="5.7" fill="#3668f5"/><circle cx="10.3" cy="10.3" r="5.4" fill="none" stroke="#fff" stroke-width="2.2"/><path d="m14.3 14.3 5 5" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="m10.3 6.8.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="g" x1="14" y1="14" x2="114" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7c4df0"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#0b0b12"/>
+  <!-- the cookie: a gradient disc with a bite out of the top right -->
+  <circle cx="62" cy="68" r="44" fill="url(#g)"/>
+  <circle cx="100" cy="30" r="17" fill="#0b0b12"/>
+  <!-- chips -->
+  <circle cx="46" cy="56" r="6.5" fill="#0b0b12"/>
+  <circle cx="70" cy="78" r="7.5" fill="#0b0b12"/>
+  <circle cx="44" cy="86" r="5" fill="#0b0b12"/>
+  <circle cx="80" cy="54" r="4.5" fill="#0b0b12"/>
+</svg>

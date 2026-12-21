@@ -1,8 +1,8 @@
 {
-  "name": "reward-routine-automator-gingerbread",
+  "name": "reward-routine-automator-oreo",
   "private": true,
-  "version": "6.12.0",
-  "description": "The fifth build — React + TypeScript rebuild of the Bing Rewards routine automator, with a from-scratch engine. Built with Vite + CRXJS; load src-gingerbread/dist unpacked.",
+  "version": "8.0.0",
+  "description": "The sixth build, Oreo — React + TypeScript rebuild of the Bing Rewards routine automator, with a from-scratch engine. Built with Vite + CRXJS; load src-oreo/dist unpacked.",
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.ts",
@@ -14,7 +14,8 @@
     "test:smoke": "node tests/brave-smoke.cjs",
     "test:ui": "node tests/ui-smoke.cjs",
     "test:controls": "node tests/brave-controls.cjs",
-    "verify:browser": "npm run test:smoke && npm run test:ui && npm run test:controls"
+    "verify:browser": "npm run test:smoke && npm run test:ui && npm run test:controls",
+    "zip": "npm run build && node tools/make-zip.cjs"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.4",

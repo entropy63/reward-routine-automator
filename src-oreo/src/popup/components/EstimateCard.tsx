@@ -3,7 +3,7 @@ import { formatNumber } from '../lib/format.ts'
 
 // The goal forecast: days + runs, a low–high range, and (on request) the
 // source-by-source breakdown with a read / learned / guessed tag on each row.
-// Plain Gingerbread chips and rows — no new visual language.
+// Plain Gingerbread-era chips and rows — no new visual language.
 const TAG_TEXT = { read: 'read', learned: 'learned', guessed: 'guessed', off: 'not counted' } as const
 
 function whenText(date: string | null): string {

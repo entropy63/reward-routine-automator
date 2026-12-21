@@ -154,9 +154,9 @@ export function App() {
           )}
           {/* The bar shows just the codename (user request, 2026-09-26: "the
            * name that shows in the extension popup should be the code name") —
-           * the full "Reward Routine Automator — Gingerbread" still names the
+           * the full "Reward Routine Automator — Oreo" still names the
            * build everywhere it identifies itself (manifest, tab title, zip). */}
-          <div className="brand-copy"><span className="brand-title">{settingsOpen ? 'Settings' : 'Gingerbread'}</span>
+          <div className="brand-copy"><span className="brand-title">{settingsOpen ? 'Settings' : 'Oreo'}</span>
             <span className={`status-pill${status.live ? ' status-pill--live' : ''}`} title={status.label}>{status.label}</span>
           </div>
         </div>

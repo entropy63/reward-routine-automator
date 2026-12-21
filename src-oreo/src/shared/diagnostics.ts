@@ -25,7 +25,7 @@ export async function downloadDiagnostics(): Promise<void> {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = `Gingerbread-diagnostics-${new Date().toISOString().slice(0, 10)}.json`
+  anchor.download = `Oreo-diagnostics-${new Date().toISOString().slice(0, 10)}.json`
   anchor.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

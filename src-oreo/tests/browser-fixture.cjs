@@ -2,7 +2,7 @@ const { existsSync } = require('node:fs');
 const path = require('node:path');
 
 function selectedBrowser() {
-  if (process.env.GINGERBREAD_BROWSER === 'chromium') return { channel: 'chromium' };
+  if ((process.env.OREO_BROWSER || process.env.GINGERBREAD_BROWSER) === 'chromium') return { channel: 'chromium' };
   const brave = process.env.BRAVE_EXECUTABLE || path.join(process.env.ProgramFiles || 'C:/Program Files', 'BraveSoftware/Brave-Browser/Application/brave.exe');
   if (process.env.BRAVE_EXECUTABLE && !existsSync(brave)) throw Error('BRAVE_EXECUTABLE does not exist: ' + brave);
   return existsSync(brave) ? { executablePath: brave } : { channel: 'chromium' };
@@ -24,7 +24,7 @@ async function routeExtensionTabs(worker, context) {
     globalThis.__fixtureNavigationQueue = [];
     chrome.tabs.create = async properties => {
       if (!/^https:\/\//.test(properties.url || '')) return create(properties);
-      const marker = 'about:blank#gingerbread-fixture-' + (++sequence);
+      const marker = 'about:blank#oreo-fixture-' + (++sequence);
       const tab = await create({ ...properties, url: marker });
       await new Promise((resolve, reject) => globalThis.__fixtureNavigationQueue.push({ marker, url: properties.url, resolve, reject }));
       return chrome.tabs.get(tab.id);

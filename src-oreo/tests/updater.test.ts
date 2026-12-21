@@ -6,8 +6,8 @@ import { basename, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
-const updater = fileURLToPath(new URL('../updater/Update Gingerbread.ps1', import.meta.url))
-const name = 'Reward Routine Automator — Gingerbread'
+const updater = fileURLToPath(new URL('../updater/Update Oreo.ps1', import.meta.url))
+const name = 'Reward Routine Automator — Oreo'
 const manifest = (version: string, build = name, worker = 'worker.js') => JSON.stringify({
   manifest_version: 3, name: build, version,
   background: { service_worker: worker }, action: { default_popup: 'index.html' },
@@ -16,7 +16,7 @@ const manifest = (version: string, build = name, worker = 'worker.js') => JSON.s
 // Run the real updater against disposable folders. Both network cmdlets and
 // extraction are replaced: no requests or installation targets are reachable.
 function exercise(options: { version?: string; build?: string; targetBuild?: string; failAsset?: boolean; corruptAsset?: boolean; missingWorker?: boolean; missingImport?: boolean; remoteWorker?: boolean; wrongDigest?: boolean; unsafeArchive?: boolean; failCleanup?: boolean; failRollback?: boolean } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'gingerbread-updater-test-'))
+  const root = mkdtempSync(join(tmpdir(), 'oreo-updater-test-'))
   const target = join(root, 'installed')
   const release = join(root, 'release')
   mkdirSync(join(target, 'updater'), { recursive: true })
@@ -46,9 +46,9 @@ $env:GB_ASSET_DIGEST = 'sha256:' + (Get-FileHash -LiteralPath $env:GB_DOWNLOAD).
 if ($env:GB_WRONG_DIGEST -eq 'yes') { $env:GB_ASSET_DIGEST = 'sha256:' + ('0' * 64) }
 function Invoke-RestMethod {
   @(
-    @{ draft = $true; assets = @(@{ name = 'Gingerbread-draft.zip'; browser_download_url = 'draft' }) },
-    @{ prerelease = $true; assets = @(@{ name = 'Gingerbread-preview.zip'; browser_download_url = 'preview' }) },
-    @{ tag_name = 'stable'; assets = @(@{ name = 'Gingerbread.zip'; browser_download_url = 'offline'; digest = $env:GB_ASSET_DIGEST }) }
+    @{ draft = $true; assets = @(@{ name = 'Oreo-draft.zip'; browser_download_url = 'draft' }) },
+    @{ prerelease = $true; assets = @(@{ name = 'Oreo-preview.zip'; browser_download_url = 'preview' }) },
+    @{ tag_name = 'stable'; assets = @(@{ name = 'Oreo.zip'; browser_download_url = 'offline'; digest = $env:GB_ASSET_DIGEST }) }
   )
 }
 function Invoke-WebRequest {
@@ -104,13 +104,13 @@ exit $LASTEXITCODE
     oldBytes: existsSync(join(target, 'old.js')) ? readFileSync(join(target, 'old.js'), 'utf8') : null,
     workerBytes: readFileSync(join(target, 'worker.js'), 'utf8'), popupBytes: readFileSync(join(target, 'index.html'), 'utf8'),
   }
-  if (!resolve(root).startsWith(resolve(tmpdir()) + sep) || !basename(root).startsWith('gingerbread-updater-test-')) throw new Error('Unsafe fixture cleanup path')
+  if (!resolve(root).startsWith(resolve(tmpdir()) + sep) || !basename(root).startsWith('oreo-updater-test-')) throw new Error('Unsafe fixture cleanup path')
   rmSync(root, { recursive: true, force: true })
   assert.equal(run.error, undefined, String(run.error))
   return result
 }
 
-test('offline updater installs newer stable Gingerbread assets before the manifest and preserves itself', { skip: process.platform !== 'win32' }, () => {
+test('offline updater installs newer stable Oreo assets before the manifest and preserves itself', { skip: process.platform !== 'win32' }, () => {
   const result = exercise()
   assert.equal(result.status, 0, result.output)
   assert.equal(result.installed.version, '6.10.0')

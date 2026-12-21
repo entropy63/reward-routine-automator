@@ -11,7 +11,7 @@ import { normalizeSettings, validateSettings } from './settings-validation.ts'
 
 export type TabCloseMode = 'perStep' | 'routine'
 export type Appearance = 'light' | 'dark' | 'auto'
-export type ThemeName = 'catppuccin' | 'geist' | 'primer' | 'nord' | 'dracula' | 'tokyo' | 'gruvbox' | 'rose'
+export type ThemeName = 'oreo' | 'catppuccin' | 'geist' | 'primer' | 'nord' | 'dracula' | 'tokyo' | 'gruvbox' | 'rose'
 // The popup backdrop — see popup/fx/Background.tsx (the dispatcher) and
 // theme/backgrounds.css. Grouped by feel:
 //   drifting / glowing:  aurora (blob mesh), bokeh (soft circles), fireflies
@@ -197,15 +197,15 @@ export const DEFAULT_SETTINGS: Settings = {
   lowPowerMode: false,
   // Off — matches the maintainer's saved configuration (the 6.9.4 capture).
   mouseEscapeEnabled: false,
-  theme: 'tokyo',
-  // Default backdrop is the cursor glow with fully clear tiles (blur 0),
-  // matching the maintainer's saved configuration (the 6.9.4 capture).
+  theme: 'oreo',
+  // Oreo: backdrop stays the cursor glow, but blur 0 now means SOLID tiles
+  // (glass is opt-in via the Glass blur slider). Bars get a solid backing.
   background: 'cursor',
   backgroundBrightness: 100,
   tileBlur: 0,
-  topBarBackground: false,
-  bottomBarBackground: false,
-  accentColor: '#8b5cf6',
+  topBarBackground: true,
+  bottomBarBackground: true,
+  accentColor: '', // '' = the theme's own pair (Oreo violet -> cyan)
   appearance: 'auto',
   refreshStatsOnPopupOpen: false,
   popupHeight: 600,

@@ -128,6 +128,7 @@ export function Settings({
             value={settings.theme}
             onChange={(e) => save({ theme: e.target.value as ThemeName })}
           >
+            <option value="oreo">Oreo</option>
             <option value="catppuccin">Catppuccin</option>
             <option value="geist">Geist</option>
             <option value="primer">Primer</option>

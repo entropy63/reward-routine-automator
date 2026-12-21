@@ -1,5 +1,5 @@
 // Offline built-extension check in a disposable profile. Uses installed Brave
-// when present, otherwise Playwright Chromium (GINGERBREAD_BROWSER=chromium).
+// when present, otherwise Playwright Chromium (OREO_BROWSER=chromium).
 const { chromium } = require('@playwright/test');
 const { mkdtempSync, readFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -10,7 +10,7 @@ const { runInNewContext } = require('node:vm');
 const { browserOptions, browserName, routeExtensionTabs } = require('./browser-fixture.cjs');
 
 (async () => {
-  const profile = mkdtempSync(path.join(tmpdir(), 'gingerbread-brave-fixture-'));
+  const profile = mkdtempSync(path.join(tmpdir(), 'oreo-brave-fixture-'));
   const build = path.resolve(__dirname, '../dist');
   const version = JSON.parse(readFileSync(path.join(build, 'manifest.json'), 'utf8')).version;
   let context, stopNavigation;
@@ -94,7 +94,7 @@ const { browserOptions, browserName, routeExtensionTabs } = require('./browser-f
     if (stopNavigation) stopNavigation();
     if (context) await context.close();
     const resolved = path.resolve(profile);
-    if (!resolved.startsWith(path.resolve(tmpdir()) + path.sep) || !path.basename(resolved).startsWith('gingerbread-brave-fixture-')) throw Error('Unsafe fixture cleanup path');
+    if (!resolved.startsWith(path.resolve(tmpdir()) + path.sep) || !path.basename(resolved).startsWith('oreo-brave-fixture-')) throw Error('Unsafe fixture cleanup path');
     rmSync(resolved, { recursive: true, force: true });
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });

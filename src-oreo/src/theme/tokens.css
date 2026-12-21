@@ -3,10 +3,13 @@
  *   data-appearance  ("light" | "dark")  → the neutral ramp (bg/surface/text).
  *                    "auto" is resolved to light/dark in JS (hooks/useTheme),
  *                    so this file only ever needs the two concrete ramps.
- *   data-theme       ("catppuccin" | "geist" | "primer" | "nord" | "dracula" |
- *                     "tokyo" | "gruvbox" | "rose") → the accent hue.
- *                    catppuccin is the default and keeps the build's cyan brand;
- *                    a non-empty settings.accentColor overrides --accent inline.
+ *   data-theme       ("oreo" | "catppuccin" | "geist" | "primer" | "nord" |
+ *                     "dracula" | "tokyo" | "gruvbox" | "rose") → the accent pair.
+ *                    oreo is the default (violet → cyan on navy) and is declared
+ *                    in :root; every other theme is an override block below.
+ *                    A non-empty settings.accentColor overrides --accent inline
+ *                    (see useTheme / apply.ts), and --accent-2 becomes a lighter
+ *                    mix of it so the gradient still reads.
  *
  * Kept as CSS variables so every component reads one name and the two axes
  * compose without a combinatorial explosion of selectors. */
@@ -27,10 +30,53 @@
   --warn: #f59e0b;
   --info: #3b82f6;
 
-  /* accent axis — default = the Gingerbread cyan (catppuccin) */
-  --accent: #06b6d4;
+  /* shape + spacing + type scale (Oreo 8.0). Aliases first: --r-tile/--r-ctl
+   * are what new Oreo components use; --r-lg/--r-md stay for old rules. */
+  --r-tile: 18px;
+  --r-ctl: 12px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --fs-2xs: 10.5px; /* dock labels */
+  --fs-xs: 11.5px;
+  --fs-sm: 12.5px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-display: 34px; /* the big points number */
+  --fw-body: 500;
+  --fw-strong: 600;
+  --fw-display: 700;
+  --bar-h: 54px; /* top bar */
+  --dock-h: 66px; /* dock (in flow); 14px margin under it */
+  --dock-gap: 14px;
+
+  /* status */
+  --live: #5ff2c4; /* searching / running (dots, halos) */
+  --stop: #ff5d6c; /* stop button, errors that need a person */
+
+  /* accent axis — default = Oreo: violet filled controls, cyan second stop.
+   * --accent  = fill colour; white ink on it is 5.0:1 (AA at any weight).
+   * --accent-2 = the gradient's second stop and the focus ring in dark.
+   * --accent-ink = text/glyph colour ON an --accent fill. */
+  --accent: #7c4df0;
   --accent-2: #22d3ee;
-  --accent-ink: #04212a;
+  --accent-ink: #ffffff;
+  /* ACCENT AS TEXT or thin strokes on the neutral ramp (links, active dock
+   * label, "+12 pts"). Raw --accent fails 4.5:1 for several themes, so text
+   * uses this: dark = accent lifted 25% toward white, light = accent sunk 55%
+   * toward navy. Measured >= 4.5:1 on surface/elevated for all 9 themes. */
+  --accent-text: color-mix(in srgb, var(--accent) 75%, #ffffff);
+  /* The gradient: progress fills, active marks, the Run button. Only those. */
+  --grad: linear-gradient(90deg, var(--accent), var(--accent-2));
+  --grad-diag: linear-gradient(135deg, var(--accent), var(--accent-2));
+  /* Run-button fill: the cyan end is pulled halfway back to the accent so a
+   * white glyph keeps >= 3:1 (white on pure cyan is 1.7:1). */
+  --grad-btn: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 50%, var(--accent-2)));
+  /* Keyboard focus ring colour; light appearance overrides it. */
+  --focus: var(--accent-2);
 
   /* neutral ramp — DARK by default (matches the scaffold) */
   --bg: #0b0b12;
@@ -40,7 +86,7 @@
   --elevated: #1f1f30;
   --text: #e6e6f0;
   --text-dim: #9aa0b4;
-  --text-faint: #666b83;
+  --text-faint: #8d93ad; /* was #666b83 (3.3:1); now 6.0:1 on --surface */
   --line: #23233a;
   --line-soft: #1b1b2b;
   --shadow: 0 10px 34px rgba(0, 0, 0, 0.5);
@@ -58,16 +104,32 @@ html[data-appearance='light'] {
   --elevated: #ffffff;
   --text: #171826;
   --text-dim: #59607a;
-  --text-faint: #949ab2;
+  --text-faint: #626a87; /* was #949ab2 (2.6:1); now >= 4.6:1 on every light ramp step */
   --line: #e3e6ef;
   --line-soft: #eef0f6;
   --shadow: 0 10px 30px rgba(24, 26, 48, 0.12);
   --ring-track: #e3e6ef;
   --overlay: rgba(30, 34, 54, 0.4);
+  --live: #0b8f6b;
+  --stop: #d6293b;
+  --accent-text: color-mix(in srgb, var(--accent) 45%, #10112a);
+  --focus: var(--accent-text);
   color-scheme: light;
 }
 
 /* ---- theme axis: accent hue (applies in both appearances) ---- */
+/* oreo = the :root values above; repeated so an explicit data-theme='oreo'
+ * still wins over anything inherited. */
+html[data-theme='oreo'] {
+  --accent: #7c4df0;
+  --accent-2: #22d3ee;
+  --accent-ink: #ffffff;
+}
+html[data-theme='catppuccin'] {
+  --accent: #06b6d4;
+  --accent-2: #22d3ee;
+  --accent-ink: #04212a;
+}
 html[data-theme='geist'] {
   --accent: #0070f3;
   --accent-2: #3291ff;
@@ -76,7 +138,7 @@ html[data-theme='geist'] {
 html[data-theme='primer'] {
   --accent: #2f81f7;
   --accent-2: #58a6ff;
-  --accent-ink: #ffffff;
+  --accent-ink: #0d1117; /* was #fff (3.75:1 on this blue); GitHub's dark base is 5.1:1 */
 }
 /* The classic ported-everywhere palettes — accent pairs straight from their
  * official color sets, ink = each palette's own dark base so accent-filled
@@ -106,7 +168,6 @@ html[data-theme='rose'] {
   --accent-2: #c4a7e7; /* iris */
   --accent-ink: #191724; /* base */
 }
-/* catppuccin = the default cyan declared in :root — no override needed. */
 
 * {
   box-sizing: border-box;
@@ -115,4 +176,18 @@ html,
 body {
   margin: 0;
   padding: 0;
+}
+
+/* ---- a11y base ---- */
+/* One keyboard focus ring for everything focusable that has no ring of its own.
+ * :where() keeps specificity at zero, so any component rule still wins. Mouse
+ * clicks never show it (:focus-visible). 2px ring + 2px gap, in --focus. */
+:where(a[href], button, input, select, textarea, summary, [role='button'], [role='tab'], [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  :where(a[href], button, input, select, textarea, summary, [role='button'], [role='tab'], [tabindex]):focus-visible {
+    outline-color: Highlight;
+  }
 }

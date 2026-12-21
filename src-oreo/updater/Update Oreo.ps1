@@ -1,7 +1,7 @@
 <#
-  Reward Routine Automator — Gingerbread: the one-click updater.
+  Reward Routine Automator — Oreo: the one-click updater.
 
-  Why this exists: Gingerbread ships as a zip on a GitHub Release, and updating
+  Why this exists: Oreo ships as a zip on a GitHub Release, and updating
   it by hand means finding the newest release, downloading the asset, working
   out which folder Chrome is actually loading, copying over it, and clicking
   Reload in chrome://extensions. This collapses that into one double-click.
@@ -36,10 +36,10 @@ $ErrorActionPreference = 'Stop'
 # it, and the GitHub API requires a User-Agent. Both failures are silent enough
 # to be worth pinning here rather than debugging later.
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$UserAgent = 'RewardRoutineAutomator-Gingerbread-Updater'
+$UserAgent = 'RewardRoutineAutomator-Oreo-Updater'
 
 $Repo = 'entropy63/reward-routine-automator'
-$AssetPattern = '*Gingerbread*.zip'
+$AssetPattern = '*Oreo*.zip'
 
 # The one folder the sync never writes to and never deletes from. The running
 # .cmd is held open by cmd.exe while it executes, so copying over it fails; the
@@ -51,13 +51,13 @@ $KeepDir = 'updater'
 function Write-Step($text) { Write-Host "  $text" }
 
 # Read and identify the build, not just a version-shaped field: a mislabeled
-# release asset must never install another variant over Gingerbread.
+# release asset must never install another variant over Oreo.
 function Get-ManifestVersion([string]$Dir) {
   $path = Join-Path $Dir 'manifest.json'
   if (-not (Test-Path -LiteralPath $path)) { return $null }
   try {
     $manifest = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
-    $expectedName = 'Reward Routine Automator ' + [char]0x2014 + ' Gingerbread'
+    $expectedName = 'Reward Routine Automator ' + [char]0x2014 + ' Oreo'
     if ($manifest.manifest_version -ne 3 -or $manifest.name -cne $expectedName) { return $null }
     if ($manifest.version -isnot [string] -or $manifest.version -notmatch '^\d+(\.\d+){0,3}$') { return $null }
     $parts = @($manifest.version.Split('.'))
@@ -161,7 +161,7 @@ function Assert-PackageAssets([string]$Root) {
 }
 
 Write-Host ''
-Write-Host 'Reward Routine Automator — Gingerbread updater' -ForegroundColor Cyan
+Write-Host 'Reward Routine Automator — Oreo updater' -ForegroundColor Cyan
 Write-Host ''
 
 if (-not (Test-Path -LiteralPath $Target -PathType Container)) {
@@ -172,16 +172,16 @@ $Target = [IO.Path]::GetFullPath((Resolve-Path -LiteralPath $Target).Path).TrimE
 
 $current = Get-ManifestVersion $Target
 if (-not $current) {
-  Write-Host "No valid Gingerbread Manifest V3 extension in $Target." -ForegroundColor Red
+  Write-Host "No valid Oreo Manifest V3 extension in $Target." -ForegroundColor Red
   Write-Host 'Point this at the folder you load unpacked.' -ForegroundColor Red
   exit 1
 }
 Write-Step "Installed: $current"
 
-# --- Find the newest Gingerbread release -----------------------------------
+# --- Find the newest Oreo release -----------------------------------
 # /releases/latest is the newest release of ANY build, so a future Cupcake or
 # Froyo release would break it. Walking the list and taking the first release
-# that actually carries a Gingerbread zip is the version that keeps working.
+# that actually carries a Oreo zip is the version that keeps working.
 Write-Step 'Checking GitHub for the newest release...'
 try {
   # @() so a single-release answer is still a list to walk, not a bare object.
@@ -199,7 +199,7 @@ foreach ($r in $releases) {
   if ($match) { $release = $r; $asset = $match; break }
 }
 if (-not $asset) {
-  Write-Host "No Gingerbread zip found in the last $($releases.Count) releases." -ForegroundColor Red
+  Write-Host "No Oreo zip found in the last $($releases.Count) releases." -ForegroundColor Red
   exit 1
 }
 Write-Step "Newest:    $($release.tag_name)  ($($asset.name))"
@@ -228,7 +228,7 @@ try {
   # get as far as modifying a working install.
   $staged = Get-ManifestVersion $stageDir
   if (-not $staged) {
-    Write-Host 'The downloaded zip has no valid Gingerbread manifest at its root — refusing to touch your install.' -ForegroundColor Red
+    Write-Host 'The downloaded zip has no valid Oreo manifest at its root — refusing to touch your install.' -ForegroundColor Red
     exit 1
   }
   Write-Step "Available: $staged"

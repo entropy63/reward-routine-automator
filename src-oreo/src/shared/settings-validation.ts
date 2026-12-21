@@ -8,7 +8,7 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 const STEPS = ['stats', 'claim', 'dailySet', 'keepEarning', 'search', 'imageSearch']
 const enums: Record<string, readonly string[]> = {
   tabCloseMode: ['perStep', 'routine'], goalMode: ['number', 'redeem'], appearance: ['light', 'dark', 'auto'],
-  theme: ['catppuccin', 'geist', 'primer', 'nord', 'dracula', 'tokyo', 'gruvbox', 'rose'],
+  theme: ['oreo', 'catppuccin', 'geist', 'primer', 'nord', 'dracula', 'tokyo', 'gruvbox', 'rose'],
   background: ['aurora', 'bokeh', 'fireflies', 'swirl', 'glow', 'beams', 'rays', 'spotlight', 'meteors', 'snow', 'rain', 'bubbles', 'waves', 'stars', 'dots', 'grid', 'hex', 'checker', 'stripes', 'mesh', 'ripple', 'orbit', 'retro', 'noise', 'cursor', 'particles', 'parallax', 'constellation', 'none'],
 }
 const MODES = ['auto', 'on', 'off']

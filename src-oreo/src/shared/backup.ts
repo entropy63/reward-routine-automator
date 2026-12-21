@@ -80,7 +80,7 @@ export function parseBackup(text: string): BackupDocument {
   let input: unknown
   try { input = JSON.parse(text) } catch { throw new Error('This file is not valid JSON.') }
   validateJson(input)
-  if (!plain(input) || input.format !== 'gingerbread-backup' || input.schemaVersion !== 1) throw new Error('Choose a supported Gingerbread backup (version 1).')
+  if (!plain(input) || input.format !== 'gingerbread-backup' || input.schemaVersion !== 1) throw new Error('Choose a supported Oreo backup (version 1). Gingerbread backups work too.')
   if (!shortString(input.createdAt, 50) || !Number.isFinite(Date.parse(String(input.createdAt))) || !shortString(input.extensionVersion, 30) || !plain(input.data)) throw new Error('The backup header is incomplete.')
   const settings = validateBackupSettings(input.settings)
   const data: Data = {}
@@ -178,7 +178,7 @@ export async function restoreBackup(backup: BackupDocument, replace: boolean, in
   }))
 }
 
-export function downloadBackup(backup: BackupDocument, prefix = 'Gingerbread backup'): void {
+export function downloadBackup(backup: BackupDocument, prefix = 'Oreo backup'): void {
   const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
   const link = document.createElement('a')
   link.href = url

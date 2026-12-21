@@ -22,17 +22,18 @@ export function applyTheme(
   if (HEX.test(raw)) {
     const hex = raw.startsWith('#') ? raw : `#${raw}`
     root.style.setProperty('--accent', hex)
-    root.style.setProperty('--accent-2', hex)
+    // One colour only: the gradient's second stop is a lighter mix of it.
+    root.style.setProperty('--accent-2', `color-mix(in srgb, ${hex} 65%, #ffffff)`)
     root.style.setProperty('--accent-ink', inkFor(hex))
   }
 
   root.style.setProperty('--bg-brightness', String((settings.backgroundBrightness || 100) / 100))
   root.style.setProperty('--tile-blur', `${settings.tileBlur ?? 10}px`)
-  // 0 blur = a fully transparent tile; above it the tint ramps with the blur
+  // 0 blur = a SOLID tile (Oreo default; Gingerbread made it transparent); above it the tint ramps with the blur
   // so the frost stays visible — see useTheme for the reasoning.
   const blur = Math.max(0, Number(settings.tileBlur ?? 10))
   if (blur <= 0) {
-    root.style.setProperty('--tile-tint', 'transparent')
+    root.style.setProperty('--tile-tint', 'var(--surface)')
   } else {
     const alpha = Math.min(75, Math.round(15 + (blur / 30) * 60))
     root.style.setProperty('--tile-tint', `color-mix(in srgb, var(--surface) ${alpha}%, transparent)`)

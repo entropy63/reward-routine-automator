@@ -1,15 +1,15 @@
 import { defineManifest } from '@crxjs/vite-plugin'
 
-// The fifth build's identity (ADR-021). A new name and a cyan tile set it apart
-// from the blue bolt (src-cupcake), amber bolt (src-donut), mauve cat
-// (src-eclair — Eclair) and rose paw (src-froyo — Froyo) so the toolbar can
-// hold all five at once. Same permissions and host list as Froyo — this build
-// adds no new capability, only a new UI and a rebuilt engine.
+// The sixth build's identity: Oreo 8.0.0, the Gingerbread 6.12.0 engine under a
+// new navy + violet/cyan "dashboard" UI. A new name and a cookie icon set it
+// apart from the other builds (src-cupcake, -donut, -eclair, -froyo,
+// -gingerbread) so the toolbar can hold them all at once. Same permissions and
+// host list as Gingerbread — this build adds no new capability, only a new UI.
 export default defineManifest({
   manifest_version: 3,
-  name: 'Reward Routine Automator — Gingerbread',
-  // Version history (6.6.7 → 6.9.10) lives in src-gingerbread/CHANGELOG.md, newest first.
-  version: '6.12.0',
+  name: 'Reward Routine Automator — Oreo',
+  // Version history (6.6.7 → 6.9.10) lives in src-oreo/CHANGELOG.md, newest first.
+  version: '8.0.0',
   description:
     'Automatically perform Bing searches with realistic typing and dynamic intervals, and open daily sets on the Rewards dashboard.',
   // "downloads" is the one permission the fifth build adds (6.3.2): the
@@ -57,7 +57,7 @@ export default defineManifest({
     },
   },
   action: {
-    default_title: 'Reward Routine Automator — Gingerbread',
+    default_title: 'Reward Routine Automator — Oreo',
     default_popup: 'index.html',
   },
   icons: {

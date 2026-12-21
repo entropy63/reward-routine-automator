@@ -22,10 +22,12 @@ test('strict validation rejects invalid patches, unknown steps and reversed paci
   assert.ok(normalized.maxDelaySec >= normalized.minDelaySec)
 })
 
-test('navigation backgrounds default clear for legacy settings and retain independent saved choices', () => {
+// Oreo 8.0 flips the default: bars get a solid backing (DEFAULT_SETTINGS = true),
+// so a legacy settings object that lacks the keys now lands on the defaults.
+test('navigation backgrounds default to the Oreo defaults for legacy settings and retain independent saved choices', () => {
   const legacy = normalizeSettings({ theme: 'nord', tileBlur: 8 }, DEFAULT_SETTINGS)
-  assert.equal(legacy.topBarBackground, false)
-  assert.equal(legacy.bottomBarBackground, false)
+  assert.equal(legacy.topBarBackground, DEFAULT_SETTINGS.topBarBackground)
+  assert.equal(legacy.bottomBarBackground, DEFAULT_SETTINGS.bottomBarBackground)
   assert.equal(legacy.tileBlur, 8)
   for (const topBarBackground of [false, true]) {
     for (const bottomBarBackground of [false, true]) {
@@ -44,7 +46,7 @@ test('navigation backgrounds require booleans for writes and recover malformed s
       assert.throws(() => validateSettings({ [key]: value }, DEFAULT_SETTINGS), new RegExp(`Invalid setting: ${key}`))
       const other = key === 'topBarBackground' ? 'bottomBarBackground' : 'topBarBackground'
       const normalized = normalizeSettings({ [key]: value, [other]: true }, DEFAULT_SETTINGS)
-      assert.equal(normalized[key], false)
+      assert.equal(normalized[key], DEFAULT_SETTINGS[key])
       assert.equal(normalized[other], true)
     }
   }

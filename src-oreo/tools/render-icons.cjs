@@ -8,7 +8,7 @@ const path = require('node:path');
   const dir = path.resolve(__dirname, '../icons');
   const svg = readFileSync(path.join(dir, 'icon.svg'), 'utf8');
   const browser = await chromium.launch({
-    executablePath: process.env.BRAVE_EXECUTABLE || path.join(process.env.ProgramFiles || 'C:/Program Files', 'BraveSoftware/Brave-Browser/Application/brave.exe'),
+    executablePath: process.env.CHROME_EXECUTABLE || process.env.BRAVE_EXECUTABLE || path.join(process.env.ProgramFiles || 'C:/Program Files', 'BraveSoftware/Brave-Browser/Application/brave.exe'),
     headless: true,
   });
   try {

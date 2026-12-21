@@ -30,7 +30,7 @@ function rewardsMarkup(points) {
 }
 
 (async () => {
-  const profile = mkdtempSync(path.join(tmpdir(), 'gingerbread-controls-fixture-'));
+  const profile = mkdtempSync(path.join(tmpdir(), 'oreo-controls-fixture-'));
   const build = path.resolve(__dirname, '../dist');
   const version = JSON.parse(readFileSync(path.join(build, 'manifest.json'), 'utf8')).version;
   let context, stopNavigation;
@@ -141,7 +141,7 @@ function rewardsMarkup(points) {
     if (stopNavigation) stopNavigation();
     if (context) await context.close();
     const resolved = path.resolve(profile);
-    if (!resolved.startsWith(path.resolve(tmpdir()) + path.sep) || !path.basename(resolved).startsWith('gingerbread-controls-fixture-')) throw Error('Unsafe fixture cleanup path');
+    if (!resolved.startsWith(path.resolve(tmpdir()) + path.sep) || !path.basename(resolved).startsWith('oreo-controls-fixture-')) throw Error('Unsafe fixture cleanup path');
     rmSync(resolved, { recursive: true, force: true });
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });

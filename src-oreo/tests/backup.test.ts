@@ -37,8 +37,8 @@ test('backups preserve navigation backgrounds while older backups remain readabl
   assert.equal(Object.hasOwn(legacy.settings, 'topBarBackground'), false)
   assert.equal(Object.hasOwn(legacy.settings, 'bottomBarBackground'), false)
   const normalized = normalizeSettings(legacy.settings, DEFAULT_SETTINGS)
-  assert.equal(normalized.topBarBackground, false)
-  assert.equal(normalized.bottomBarBackground, false)
+  assert.equal(normalized.topBarBackground, DEFAULT_SETTINGS.topBarBackground)
+  assert.equal(normalized.bottomBarBackground, DEFAULT_SETTINGS.bottomBarBackground)
   for (const key of ['topBarBackground', 'bottomBarBackground']) {
     for (const value of ['false', 0, null]) {
       assert.throws(() => parseBackup(JSON.stringify({ ...backup, settings: { ...backup.settings, [key]: value } })), new RegExp(`Invalid setting: ${key}`))
