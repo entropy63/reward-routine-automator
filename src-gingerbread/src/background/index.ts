@@ -24,7 +24,7 @@
 // runs, and the core loop's messages.
 
 import { stopAllActivity, readRunState } from './core/run-state.ts'
-import { DEFAULT_SETTINGS } from '../shared/settings.ts'
+import { DEFAULT_SETTINGS, getSettings } from '../shared/settings.ts'
 import type { Settings } from '../shared/settings.ts'
 import { cancelBeats, SEARCH_ALARM } from './core/alarms.ts'
 import { recordOpenedTab, clearAllTabs } from './core/tabs.ts'
@@ -62,6 +62,7 @@ import { KEYS, removeLocal } from '../shared/storage.ts'
 import type { Message, MessageResponse } from '../shared/messages.ts'
 import { createTaskAdmission } from './core/task-admission.ts'
 import { withActivityLock } from '../shared/activity-lock.ts'
+import { shouldHandleCommand } from './pure/shortcuts.ts'
 import { ensureRecoveryWatchdogs } from './core/recovery-watchdogs.ts'
 
 // Install/update: seed the settings defaults (a stored settings blob wins,
@@ -192,6 +193,17 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
     .then(sendResponse)
     .catch((e) => sendResponse({ ok: false, error: String(e instanceof Error ? e.message : e) }))
   return true // the reply is async
+})
+
+// Keyboard shortcuts (6.12.0, opt-in): same path as the popup's Run / Stop
+// buttons, and ignored while Settings > Keyboard shortcuts is off.
+chrome.commands?.onCommand.addListener((command) => {
+  getSettings()
+    .then((settings) => {
+      const type = shouldHandleCommand(command, settings)
+      return type ? handleMessage({ type }) : undefined
+    })
+    .catch((e) => console.warn('Shortcut failed:', e))
 })
 
 const launchExclusive = createTaskAdmission(readRunState, error =>

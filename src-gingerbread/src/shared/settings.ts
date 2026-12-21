@@ -120,6 +120,7 @@ export interface Settings {
   hiddenSections: string[] // Tabs hidden via the layout editor
   developerOptionsEnabled: boolean // The Activity view's dev gate
   experimentalFeatures: boolean // Experimental features gate
+  shortcutsEnabled: boolean // Alt+Shift+R / Alt+Shift+X act only when on (6.12.0)
 }
 
 // These defaults are captured from the maintainer's own live configuration
@@ -190,6 +191,8 @@ export const DEFAULT_SETTINGS: Settings = {
   hiddenSections: [],
   developerOptionsEnabled: false,
   experimentalFeatures: false,
+  // Off: the keys are registered by the manifest but ignored until opted in.
+  shortcutsEnabled: false,
 }
 
 // A stored settings blob wins key by key over the defaults, so a value the

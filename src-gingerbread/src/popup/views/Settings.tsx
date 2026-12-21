@@ -487,6 +487,11 @@ export function Settings({
           <NumberField value={settings.restockIntervalMin} min={15} max={1440} suffix="min" onCommit={(n) => save({ restockIntervalMin: n })} ariaLabel="Restock check interval" />
         </Row>}
       </Card>
+      <Card title="Keyboard shortcuts">
+        <Row label="Enable shortcuts" hint="Alt+Shift+R runs, Alt+Shift+X stops. Change keys at chrome://extensions/shortcuts.">
+          <Switch checked={settings.shortcutsEnabled} onChange={(v) => toggle('shortcutsEnabled', v)} label="Enable keyboard shortcuts" />
+        </Row>
+      </Card>
       <BackupCard />
     </motion.div>
   )
