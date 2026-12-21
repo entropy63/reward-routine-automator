@@ -62,3 +62,46 @@ test('the keep-earning counts come from the Earn read, with the dashboard as fal
   // unread everywhere → null, which is "unknown", never a verdict
   assert.equal(mergeStats({}, {}).keepEarning, null)
 })
+
+// ---- estimate reads (6.12.0): raw page text in, parsed optional values out ----
+
+test('perks, daily-set points and keep-earning points are parsed from page text', () => {
+  const merged = mergeStats(
+    { perksText: 'Monthly level up bonus 420 earned 420/420 Default search bonus 210', dailySetText: 'Daily set 10 pts 10 pts 10 pts' },
+    { keepEarningText: 'Keep earning 10/30' },
+  )
+  assert.deepEqual(merged.perks, { levelUp: 420, defaultSearch: 210 })
+  assert.equal(merged.dailySetPts, 30)
+  assert.deepEqual(merged.keepEarningPts, { earned: 10, total: 30 })
+})
+
+test('streak cards parse per streak and a bad card stays null without hurting the others', () => {
+  const merged = mergeStats(null, {
+    streakCards: {
+      search: { text: 'Day 4 of 7 streak completed. Complete the next day to earn 3 points.', max: 100 },
+      edge: { text: 'Edge Browsing', max: 120 },
+      bingApp: null,
+    },
+  })
+  assert.deepEqual(merged.streakCards?.search, { day: 4, of: 7, next: 3, final: 100, guessed: false })
+  assert.equal(merged.streakCards?.edge, null)
+  assert.equal(merged.streakCards?.bingApp ?? null, null)
+})
+
+test('every estimate read is optional: a page with none leaves them null/absent', () => {
+  const merged = mergeStats({ availablePoints: '5,113' }, {})
+  assert.equal(merged.perks ?? null, null)
+  assert.equal(merged.dailySetPts ?? null, null)
+  assert.equal(merged.keepEarningPts ?? null, null)
+  assert.equal(merged.streakCards ?? null, null)
+})
+
+test('a miss on one page never erases the other page’s estimate find', () => {
+  const merged = mergeStats(
+    { perksText: 'Monthly level up bonus 420' },
+    { perksText: null, streakCards: { visual: { text: 'Day 1 of 7 Complete the next day to earn 5 points.', max: 100 } } },
+  )
+  assert.equal(merged.perks?.levelUp, 420)
+  assert.equal(merged.perks?.defaultSearch, null)
+  assert.equal(merged.streakCards?.visual?.next, 5)
+})

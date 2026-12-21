@@ -9,6 +9,8 @@
 // Pure on purpose: the tests import it directly.
 
 import type { Activities, RawStats, Stats } from '../../shared/storage.ts'
+import { STREAK_KEYS, parseDailySetPoints, parseKeepEarningPoints, parsePerk, parseStreakCard } from './earning-rules.ts'
+import type { StreakCard, StreakKey } from './earning-rules.ts'
 
 type AnyRecord = Record<string, unknown>
 
@@ -43,6 +45,19 @@ export function mergeStats(dashboard?: RawStats | null, earn?: RawStats | null):
     return firstNonNull('stampBonus', a as AnyRecord, b as AnyRecord)
   }
 
+  // ---- Goal-estimate reads: raw text in, parsed optional values out ----
+  const text = (key: 'perksText' | 'dailySetText' | 'keepEarningText'): string | null =>
+    (typeof b[key] === 'string' && b[key]) || (typeof a[key] === 'string' && a[key]) || null
+  const perksText = text('perksText')
+  const levelUp = parsePerk(perksText, 'levelUp')
+  const defaultSearch = parsePerk(perksText, 'defaultSearch')
+  let streakCards: Partial<Record<StreakKey, StreakCard | null>> | null = null
+  for (const key of STREAK_KEYS) {
+    const raw = b.streakCards?.[key] ?? a.streakCards?.[key] ?? null
+    if (raw == null) continue
+    ;(streakCards ??= {})[key] = parseStreakCard(raw)
+  }
+
   return {
     availablePoints: firstNonNull('availablePoints', a as AnyRecord, b as AnyRecord),
     readyToClaim: firstNonNull('readyToClaim', a as AnyRecord, b as AnyRecord),
@@ -62,5 +77,9 @@ export function mergeStats(dashboard?: RawStats | null, earn?: RawStats | null):
     // fallback for the odd account that renders it there instead. An object
     // rather than a string, so firstNonNull cannot carry it.
     keepEarning: b.keepEarning != null ? b.keepEarning : a.keepEarning != null ? a.keepEarning : null,
+    perks: levelUp != null || defaultSearch != null ? { levelUp, defaultSearch } : null,
+    dailySetPts: parseDailySetPoints(text('dailySetText')),
+    keepEarningPts: parseKeepEarningPoints(text('keepEarningText')),
+    streakCards,
   }
 }
