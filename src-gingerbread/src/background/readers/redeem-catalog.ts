@@ -24,7 +24,7 @@ import { redeemRefusalDetail } from '../pure/redeem-news.ts'
 import {
   buildItem, mergeItems, goalPatch, goalSig, goalMatches, skuFromHref,
 } from '../pure/redeem-catalog.ts'
-import type { CatalogCategory, CatalogItem, RedeemCatalogDoc, SkuDetail, SkuValue } from '../pure/redeem-catalog.ts'
+import type { CatalogItem, RedeemCatalogDoc, SkuDetail, SkuValue } from '../pure/redeem-catalog.ts'
 import { readCatalogCards, readSkuValues, pressRedeemNow, pressBingGoalButton } from '../injections/redeem-catalog-read.ts'
 import { READ_RUN_GUARDS } from './stats.ts'
 
@@ -32,7 +32,8 @@ const BASE = 'https://rewards.bing.com'
 const HYDRATION_MS = 12000
 // A cached item detail is trusted this long; Refresh bypasses it.
 export const DETAIL_TTL_MS = 30 * 60 * 1000
-const MAX_SECTIONS = 6
+// Used only when the /redeem page shows no Gift cards link.
+const DEFAULT_SHOP_PATH = '/redeem/sa/shop'
 
 // Only ever open our own Rewards origin, whatever string the UI sent.
 export function itemUrl(href: string): string | null {
@@ -50,7 +51,9 @@ async function emptyDoc(): Promise<RedeemCatalogDoc> {
 
 // One read at a time (shared guard with the Overwatch watch: both open
 // /redeem tabs). Marks the run as an activity so Stop covers it, holds the
-// worker awake, closes only the tab it opened.
+// worker awake, closes only the tab it opened. The tab is a BACKGROUND tab
+// (active:false): an active tab closes the open popup (Chrome closes an
+// action popup when the active tab changes), and these reads run from it.
 async function ownedRead<T>(label: string, url: string, body: (tabId: number, live: () => Promise<void>) => Promise<T>): Promise<T | null> {
   if (READ_RUN_GUARDS.redeem) { console.warn(`${label}: another redeem read is running.`); return null }
   READ_RUN_GUARDS.redeem = true
@@ -64,7 +67,7 @@ async function ownedRead<T>(label: string, url: string, body: (tabId: number, li
   }
   try {
     epoch = await withDeadline(beginActivity(label), 5000, `${label} start`)
-    const tab = await withDeadline(createNormalTab(url), 10000, `${label} tab`)
+    const tab = await withDeadline(createNormalTab(url, false), 10000, `${label} tab`)
     tabId = tab.id ?? null
     if (tabId == null) throw new Error('tab without id')
     await live()
@@ -110,33 +113,33 @@ export function refreshRedeemCatalog(): Promise<void> {
 async function collectCatalog(): Promise<void> {
   await ownedRead('Redeem catalog', `${BASE}/redeem`, async (tabId, live) => {
     const all: CatalogItem[] = []
-    const read = async (category: CatalogCategory): Promise<{ href: string; kind: string }[]> => {
+    // Returns the cards read (only kept when keep is true) and the section links.
+    const read = async (keep: boolean): Promise<{ href: string; kind: string }[]> => {
       await live()
       const [injection] = await withDeadline(
         chrome.scripting.executeScript({ target: { tabId }, func: readCatalogCards, args: [HYDRATION_MS + 6000] }),
         HYDRATION_MS + 15000, 'Catalog reader')
       const result = (injection && injection.result) as { cards?: { text: string; href: string; disabled: boolean }[]; sections?: { href: string; kind: string }[]; dump?: string } | null
-      for (const card of (result && result.cards) || []) {
-        const item = buildItem({ ...card, category })
-        if (item) all.push(item)
+      if (keep) {
+        for (const card of (result && result.cards) || []) {
+          const item = buildItem({ ...card, category: 'shop' })
+          if (item) all.push(item)
+        }
+        if (!(result && result.cards && result.cards.length)) console.warn('Redeem catalog: no cards on the gift-card page.', result && result.dump)
       }
-      if (!(result && result.cards && result.cards.length)) console.warn(`Redeem catalog: no cards in ${category}.`, result && result.dump)
       return (result && result.sections) || []
     }
 
-    // Featured is the /redeem page itself; its nav links name the other
-    // sections, so no region or section path is hard-coded.
-    const sections = await read('featured')
-    const seen = new Set<string>()
-    for (const section of sections) {
-      if (seen.size >= MAX_SECTIONS) break
-      if (seen.has(section.href)) continue
-      seen.add(section.href)
-      const url = itemUrl(section.href)
-      if (!url) continue
-      await goTo(tabId, url)
-      await read(section.kind === 'shop' || section.kind === 'donate' || section.kind === 'win' ? section.kind : 'shop')
-    }
+    // Scope (6.12.0): ONLY the Gift cards page, /redeem/<region>/shop. The
+    // /redeem landing page is read just for its nav links, so the region is
+    // taken from the page, not hard-coded; sa is the fallback. Featured, Donate
+    // and Sweepstakes cards are never kept. readCatalogCards scrolls to the
+    // bottom until the card count holds, so a lazily loaded list is complete.
+    const nav = await read(false)
+    const shop = nav.find((section) => section.kind === 'shop')
+    const shopUrl = itemUrl(shop ? shop.href : DEFAULT_SHOP_PATH) || `${BASE}${DEFAULT_SHOP_PATH}`
+    await goTo(tabId, shopUrl)
+    await read(true)
 
     const items = mergeItems(all)
     if (!items.length) {
@@ -145,7 +148,7 @@ async function collectCatalog(): Promise<void> {
     }
     const prev = await emptyDoc()
     await setLocal(KEYS.redeemCatalog, { at: Date.now(), items, details: prev.details || {} })
-    await setLastRedeemLog(`Read ${items.length} catalog item(s) from ${seen.size + 1} page(s).`, true)
+    await setLastRedeemLog(`Read ${items.length} catalog item(s) from the gift-card page.`, true)
   })
 }
 

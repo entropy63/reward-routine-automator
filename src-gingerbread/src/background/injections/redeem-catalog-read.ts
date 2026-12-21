@@ -123,6 +123,24 @@ export function readSkuValues(timeoutMs) {
       return all;
     }
 
+    // The page hydrates AFTER the tab reports "complete": the title and the
+    // price can show before the "Select an option" picker mounts. Deciding on
+    // the first look made every multi-value item read as ONE value (6.12.0 live
+    // bug). So wait for the picker; only conclude "no picker" once a price has
+    // been on screen a while AND the page does not announce an option list.
+    const WANTS_PICKER = /select an option|اختر/i;
+    let priceSince = 0;
+    while (Date.now() < deadline) {
+      if (valueButtons().length) break;
+      if (pointsNow()) {
+        if (!priceSince) priceSince = Date.now();
+        const main = document.querySelector("main") || document.body;
+        if (Date.now() - priceSince >= 2500 && !WANTS_PICKER.test((main && main.innerText) || "")) break;
+      }
+      await sleep(300);
+    }
+    // Let the option list finish rendering so no sibling value is missed.
+    await sleep(300);
     const title = textOf(document.querySelector("h1") || document.createElement("i"));
     const buttons = valueButtons();
     const read = label => ({

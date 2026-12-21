@@ -57,3 +57,31 @@ test('pressRedeemNow selects the wanted value button first (selection only)', as
   assert.equal(result.clicked, true); assert.equal(v100.clicks, 1); assert.equal(v50.clicks, 0); assert.equal(redeem.clicks, 1)
 })
 test('readSkuValues is exported for injection', () => { assert.equal(typeof readSkuValues, 'function') })
+
+// 6.12.0 live bug: the item page hydrates AFTER the tab reports "complete".
+// The reader looked for value buttons once, saw none yet, and read the page as
+// a single-value item. A page whose picker mounts late must still give every
+// value. The fake page mounts the picker 900ms after the script starts and has
+// the price in its own <p> with "pts" in another, as the live page does.
+test('readSkuValues waits for a late-mounting picker and reads every value', async () => {
+  const start = Date.now()
+  const prices: Record<string, string> = { '﷼50 Gift Card': '18,660', '﷼100 Gift Card': '37,325', '﷼200 Gift Card': '74,650' }
+  const skus: Record<string, string> = { '﷼50 Gift Card': '000899109000', '﷼100 Gift Card': '000899109001', '﷼200 Gift Card': '000899109002' }
+  const labels = Object.keys(prices)
+  const buttons = labels.map((l, i) => el(l, { 'aria-pressed': i === 0 ? 'true' : 'false' }))
+  const location = { pathname: '/redeem/sku/' + skus[labels[0]], search: '' }
+  buttons.forEach((b, i) => { b.click = () => { b.clicks++; buttons.forEach((o) => { o.attrs!['aria-pressed'] = o === b ? 'true' : 'false' }); location.pathname = '/redeem/sku/' + skus[labels[i]] } })
+  const mounted = () => Date.now() - start > 900
+  const current = () => prices[labels[buttons.findIndex((b) => b.attrs!['aria-pressed'] === 'true')]]
+  const main = {
+    get innerText() { return `Amazon.sa Gift Card\n\n${mounted() ? 'Select an option:\n\n' : ''}${current()}\n\npts\n\nRedeem now` },
+    outerHTML: '',
+    querySelectorAll: (sel: string) => (sel.startsWith('button[aria-pressed]') ? (mounted() ? buttons : []) : []),
+  }
+  const document = { querySelector: (s: string) => (s === 'h1' ? el('Amazon.sa Gift Card') : s === 'main' ? main : null), querySelectorAll: () => [], body: main, createElement: () => el('') }
+  const context = createContext({ document, console, setTimeout, Date, Promise, Array, Number, String, Math, location })
+  const result = await runInContext(`(${readSkuValues.toString()})(...__args)`, Object.assign(context, { __args: [15000] })) as { values: { label: string; points: number | null; href: string }[] }
+  assert.deepEqual(Array.from(result.values, (v) => v.points), [18660, 37325, 74650])
+  assert.deepEqual(Array.from(result.values, (v) => v.href), labels.map((l) => '/redeem/sku/' + skus[l]))
+  assert.deepEqual(Array.from(result.values, (v) => v.label), labels)
+})
