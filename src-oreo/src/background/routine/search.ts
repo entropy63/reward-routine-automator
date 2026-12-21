@@ -283,7 +283,7 @@ async function failSearchAttempt(runId: number, attemptId: number, reason: strin
   // Replace an unusable page with Bing's home page before retrying. This also
   // destroys any old page timers if executeScript rejected mid-navigation.
   if (!exhausted && tabId != null && !(await isStaleBatch(runId))) {
-    await withDeadline(chrome.tabs.update(tabId, { url: 'https://www.bing.com/', active: true }), 5000, 'Search retry reset')
+    await withDeadline(chrome.tabs.update(tabId, { url: 'https://www.bing.com/' }), 5000, 'Search retry reset')
       .catch((error) => console.warn('Search page reset failed:', error))
   }
   await setLastTabAction(exhausted
@@ -366,7 +366,7 @@ export async function tick(): Promise<void> {
         }
       } catch {
         if (await stale()) throw new Error('stopped')
-        const tab = await createNormalTab('https://www.bing.com/', true)
+        const tab = await createNormalTab('https://www.bing.com/')
         tabId = tab.id ?? null
         if (tabId == null) throw new Error('No search tab was created')
         await claimTab('search', tabId)
@@ -376,7 +376,6 @@ export async function tick(): Promise<void> {
         })
       }
       if (await stale()) throw new Error('stopped')
-      await chrome.tabs.update(tabId!, { active: true })
       if (!(await waitForTabComplete(tabId!))) throw new Error('Search page did not finish loading')
       if (await stale()) throw new Error('stopped')
       const selected = batch.pendingQuery || await withDeadline(awaitedQuery(), 30000, 'Search query')
@@ -397,7 +396,7 @@ export async function tick(): Promise<void> {
       if (failure) {
         if (routeAfterTypedFailure(failure) !== 'url') throw new Error(failure)
         console.warn(`Typed search unavailable (${failure}); using the results URL.`)
-        await withDeadline(chrome.tabs.update(tabId!, { url: searchResultsUrl(query), active: true }), 5000, 'Search results navigation')
+        await withDeadline(chrome.tabs.update(tabId!, { url: searchResultsUrl(query) }), 5000, 'Search results navigation')
       }
       if (await stale()) throw new Error('stopped')
       await waitForSearchNavigation(tabId!, query)

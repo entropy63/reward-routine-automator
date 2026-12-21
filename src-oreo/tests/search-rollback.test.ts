@@ -130,7 +130,7 @@ test('regular batches type the first and subsequent searches across storage read
     assert.equal(injection.args[1].runId, 1)
     assert.ok(injection.args[1].expiresAt > 1_000_000)
   }
-  assert.ok(h.navigations.every(([, patch]) => patch.active === true && !('url' in patch)))
+  assert.ok(h.navigations.every(([, patch]) => !("active" in patch) && !('url' in patch)))
   assert.equal(h.state().batch.remaining, 2)
   assert.deepEqual(h.delays, [SEARCH_ATTEMPT_MS, 5650, SEARCH_ATTEMPT_MS, 5650])
 })
@@ -139,14 +139,14 @@ test('a batch left by the newer version still uses typing', async () => {
   const h = harness({ firstSearchDone: true })
   await h.tick()
   assert.equal(h.injections.length, 1)
-  assert.ok(h.navigations.every(([, patch]) => patch.active === true && !('url' in patch)))
+  assert.ok(h.navigations.every(([, patch]) => !("active" in patch) && !('url' in patch)))
 })
 
 test('prowl batches retain typed searches', async () => {
   const h = harness({ prowl: true })
   await h.tick()
   assert.equal(h.injections.length, 1)
-  assert.ok(h.navigations.every(([, patch]) => patch.active === true && !('url' in patch)))
+  assert.ok(h.navigations.every(([, patch]) => !("active" in patch) && !('url' in patch)))
   assert.equal(h.state().batch.prowl, true)
 })
 
@@ -186,7 +186,7 @@ test('stopping while the page loads prevents typing and rescheduling', async () 
   const h = harness({}, true)
   await h.tick()
   assert.equal(h.injections.length, 0)
-  assert.ok(h.navigations.every(([, patch]) => patch.active === true && !('url' in patch)))
+  assert.ok(h.navigations.every(([, patch]) => !("active" in patch) && !('url' in patch)))
   assert.deepEqual(h.delays, [SEARCH_ATTEMPT_MS]) // only the pre-armed watchdog, no retry
   assert.equal(h.state().batch, null)
 })

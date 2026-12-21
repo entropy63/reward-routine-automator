@@ -29,6 +29,7 @@ import type { Settings } from '../shared/settings.ts'
 import { cancelBeats, SEARCH_ALARM } from './core/alarms.ts'
 import { recordOpenedTab, clearAllTabs, handleRoutineWindowRemoved, releaseRoutineTabs } from './core/tabs.ts'
 import { setLastTabAction } from './core/log.ts'
+import { openUserTab } from './core/normal-tabs.ts'
 import { tick, startSearchBatch, resumeSearchBatch } from './routine/search.ts'
 import { ensureProwlScheduled, prowlFire, PROWL_ALARM } from './routine/prowl.ts'
 import {
@@ -303,7 +304,7 @@ async function handleMessage(message: Message): Promise<MessageResponse> {
         target = ''
       }
       if (target.startsWith('https://')) {
-        chrome.tabs.create({ url: target, pinned: false, active: true })
+        void openUserTab(target)
         return { ok: true }
       }
       return { ok: false, error: 'No page to open.' }
@@ -316,7 +317,7 @@ async function handleMessage(message: Message): Promise<MessageResponse> {
     case 'OPEN_DASHBOARD':
       // The topbar's full-screen analytics button: one foreground tab, nothing
       // to wait on. The page reads its data from storage on open.
-      chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html'), active: true })
+      void openUserTab(chrome.runtime.getURL('dashboard.html'))
       return { ok: true }
     case 'RUN_IMAGE_SEARCH':
       return launchExclusive(() => runRandomImageSearch())
@@ -369,7 +370,7 @@ async function handleMessage(message: Message): Promise<MessageResponse> {
         if (summary) params.set('q', summary)
         const skippedQuery = routineSkippedQuery(state.routine ? state.routine.skipped : [])
         if (skippedQuery) params.set('s', skippedQuery)
-        await chrome.tabs.create({ url: `dashboard.html?${params.toString()}`, active: true })
+        await openUserTab(`dashboard.html?${params.toString()}`)
       } catch (e) {
         console.warn('Could not open the finish screen:', e)
       }

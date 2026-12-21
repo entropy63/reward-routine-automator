@@ -36,7 +36,7 @@ export async function claimCoupons(): Promise<void> {
     await report('checking', 'Checking the current coupon panel')
     await withDeadline(beginTabCapture('coupons'), 5000, 'Coupon tab capture')
     if (!await live()) return
-    const tab = await withDeadline(createNormalTab(REWARDS_DASHBOARD, true), 10000, 'Coupon tab opening')
+    const tab = await withDeadline(createNormalTab(REWARDS_DASHBOARD), 10000, 'Coupon tab opening')
     if (!await live() || tab.id == null) return
     await withDeadline(claimTab('coupons', tab.id), 5000, 'Coupon tab ownership')
     await withDeadline(waitForTabComplete(tab.id, 15000), 17000, 'Coupon page readiness')

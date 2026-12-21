@@ -18,7 +18,7 @@ function harness() {
     holdKeepAlive: () => {}, releaseKeepAlive: () => {}, sleep: async () => {},
     getSettings: async () => ({ keepPinnedTabs: true }), saveSettings: async () => ({}),
     withDeadline: (work: Promise<any>) => work,
-    createNormalTab: async (url: string, active = true) => { created.push({ url, active }); return { id: 5 } },
+    createNormalTab: async (url: string) => { created.push({ url, active: false }); return { id: 5 } },
     waitForTabComplete: async () => true, closeTabs: async () => 1,
     getLocal: async (k: string) => saved[k], setLocal: async (k: string, v: unknown) => { saved[k] = v },
     setLastRedeemLog: async () => {}, redeemRefusalDetail: () => '',

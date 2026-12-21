@@ -71,7 +71,7 @@ interface ImageData {
 
 // The caller passes its stopped() helper so a mid-poll stop is honored here.
 async function attachImageOnBing(imgData: ImageData, stopped: () => Promise<boolean>): Promise<void> {
-  const bingTab = await createNormalTab('https://www.bing.com/', true)
+  const bingTab = await createNormalTab('https://www.bing.com/')
   const bingTabId = bingTab.id
   if (bingTabId == null) {
     await reportImageSearch('failed - could not open Bing tab', false)

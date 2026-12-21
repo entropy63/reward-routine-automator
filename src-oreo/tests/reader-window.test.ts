@@ -126,7 +126,7 @@ test('stats selects normal-window tabs sequentially without creating/focusing a 
   await reading
   assert.deepEqual(h.calls.slice(0, 4), ['create', 'read:cards', 'create', 'read:streaks'])
   assert.equal(h.created.length, 2)
-  for (const tab of h.created) { assert.equal(tab.windowId, 42); assert.equal(tab.active, true) }
+  for (const tab of h.created) { assert.equal(tab.windowId, 42); assert.equal(tab.active, false) }
   assert.deepEqual(h.closed, [[10, 11]])
   assert.equal(h.saved.lastStats.searchPoints, '57/60')
 })
@@ -249,7 +249,7 @@ test('orders uses one selected normal tab and closes only that tab', async () =>
   await h.orders()
   assert.equal(h.created.length, 1)
   assert.equal(h.created[0].windowId, 42)
-  assert.equal(h.created[0].active, true)
+  assert.equal(h.created[0].active, false)
   assert.deepEqual(h.closed, [[10]])
   assert.equal(h.saved.lastOrders.orders[0].code, 'saved-code')
   assert.equal(h.saved.ordersSyncWinId, undefined)

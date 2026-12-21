@@ -196,12 +196,11 @@ export function confirmRoutineStart(): Promise<boolean> {
     chrome.windows
       .create({
         url: chrome.runtime.getURL('confirm.html'),
-        // Select the normal tab inside Brave without bringing its OS window
-        // to the foreground or creating a separate taskbar item.
+        // A small cancel prompt, shown without stealing focus (8.0.1).
         type: 'popup',
         width: 510,
         height: 350,
-        focused: true,
+        focused: false,
       })
       .then((win) => {
         // The prompt never went up — the routine must not hang waiting on an
@@ -802,7 +801,7 @@ async function verifyAndFinishRoutine(): Promise<void> {
     if (skippedQuery) params.set('s', skippedQuery)
     const finishTab = await chrome.tabs.create({
       url: `${FINISH_URL}${params.toString() ? `?${params.toString()}` : ''}`,
-      active: true,
+      active: false,
     })
     finishTabId = finishTab.id ?? null
     if ((await currentStopEpoch()) !== myEpoch) return

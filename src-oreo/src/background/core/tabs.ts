@@ -127,9 +127,9 @@ export function waitForTabComplete(tabId: number, timeoutMs = 20000): Promise<bo
 
 // Reuse the previous batch's tab if it is still open, so repeated batches don't
 // pile up tabs.
-// Every search tab is selected inside its normal window, including prowl. This
-// does not bring the window to the OS foreground. Retain the old optional flag
-// for callers, but tab selection is now the same for every search batch.
+// Every search tab is a background tab in the user's normal window (8.0.1: it
+// is never selected, so the popup stays open). The old optional flag is kept
+// for callers and ignored.
 export async function ensureBingTab(existingTabId: number | null, _background = false): Promise<number> {
   if (existingTabId != null) {
     try {
@@ -137,7 +137,7 @@ export async function ensureBingTab(existingTabId: number | null, _background = 
       // Only reclaim it if it's still a Bing tab — the user may have navigated
       // it somewhere else since the last batch.
       if (tab && String(tab.url || '').startsWith('https://www.bing.com/')) {
-        await chrome.tabs.update(existingTabId, { url: 'https://www.bing.com/', active: true })
+        await chrome.tabs.update(existingTabId, { url: 'https://www.bing.com/' })
         await holdRoutineTab(existingTabId)
         await noteRoutineWindow(tab.windowId)
         return existingTabId
@@ -246,7 +246,7 @@ async function keepWindowsAlive(closingIds: number[], windowIds: Iterable<number
         continue // the window is already going away
       }
       if (!(await cleanupEpochMatches(expectedEpoch))) return
-      await chrome.tabs.create({ windowId })
+      await chrome.tabs.create({ windowId, active: false })
     }
   }
 }
@@ -475,7 +475,7 @@ export async function clearAllTabs(windowId?: number | null): Promise<ClearResul
   }
 
   const existing = await chrome.tabs.query({ windowId: targetWindow })
-  const fresh = await chrome.tabs.create({ windowId: targetWindow, active: true })
+  const fresh = await chrome.tabs.create({ windowId: targetWindow, active: false })
 
   const doomed = existing
     .filter((tab) => tab.id !== fresh.id)

@@ -20,7 +20,7 @@ async function imageRun(mode: 'success' | 'fetch-hang' | 'camera-hang' | 'stop')
     withDeadline: (work: Promise<any>, _ms: number, label: string) => withDeadline(work, 5, label),
     beginTabCapture: async () => {}, claimTab: async () => {},
     closeCapturedTabs: async () => { closed++ },
-    createNormalTab: async (_url: string, active: boolean) => { assert.equal(active, true); tabs++; return { id: 7 } },
+    createNormalTab: async (_url: string, ...rest: unknown[]) => { assert.equal(rest.length, 0); tabs++; return { id: 7 } },
     waitForTabComplete: async () => { if (mode === 'stop') epoch++; return true },
     sleep: async () => {},
     clickVisualSearchButton: camera, probeVisualSearchTarget: probe, attachRandomImageToVisualSearch: attach,

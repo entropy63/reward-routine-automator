@@ -16,7 +16,7 @@ import { sleep } from '../core/delays.ts'
 import { closeTabs, waitForTabComplete } from '../core/tabs.ts'
 import { holdKeepAlive, releaseKeepAlive } from '../core/keepalive.ts'
 import { setLastRedeemLog } from '../core/log.ts'
-import { createNormalTab } from '../core/normal-tabs.ts'
+import { createNormalTab, openUserTab } from '../core/normal-tabs.ts'
 import { getSettings, saveSettings } from '../../shared/settings.ts'
 import { KEYS, getLocal, setLocal } from '../../shared/storage.ts'
 import { withDeadline } from '../pure/search-recovery.ts'
@@ -67,7 +67,7 @@ async function ownedRead<T>(label: string, url: string, body: (tabId: number, li
   }
   try {
     epoch = await withDeadline(beginActivity(label), 5000, `${label} start`)
-    const tab = await withDeadline(createNormalTab(url, false), 10000, `${label} tab`)
+    const tab = await withDeadline(createNormalTab(url), 10000, `${label} tab`)
     tabId = tab.id ?? null
     if (tabId == null) throw new Error('tab without id')
     await live()
@@ -197,7 +197,7 @@ export async function readRedeemItem(href: string, refresh = false): Promise<{ o
 export async function redeemItem(href: string, label: string, title: string, pts: number | null): Promise<void> {
   const url = itemUrl(href)
   if (!url) { await setLastRedeemLog('The redeem press did not run — no page to open.', false); return }
-  const tab = await chrome.tabs.create({ url, pinned: false, active: true })
+  const tab = await openUserTab(url)
   try {
     await waitForTabComplete(tab.id!, 15000)
     const [injection] = await chrome.scripting.executeScript({
@@ -235,7 +235,8 @@ export async function setRedeemGoal(goal: { title: string; label: string; pts: n
   }
   const url = itemUrl(goal.href)
   if (!url) return { ok: true, pushed: false, note: 'Goal set in the extension; no page to press Bing’s goal button on.' }
-  const tab = await chrome.tabs.create({ url, pinned: false, active: true })
+  // Goal sync is automation: background tab, never a foreground one.
+  const tab = await createNormalTab(url)
   try {
     await waitForTabComplete(tab.id!, 15000)
     const [injection] = await chrome.scripting.executeScript({

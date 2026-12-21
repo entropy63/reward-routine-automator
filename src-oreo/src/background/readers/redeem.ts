@@ -46,7 +46,7 @@ import {
 } from '../injections/redeem-read.ts'
 import { READ_RUN_GUARDS } from './stats.ts'
 import { withDeadline } from '../pure/search-recovery.ts'
-import { createNormalTab } from '../core/normal-tabs.ts'
+import { createNormalTab, openUserTab } from '../core/normal-tabs.ts'
 
 // The catalog page the Overwatch-coins watch reads. The page's own search box
 // narrows it down to the digital-code cards; without one, the whole catalog is
@@ -410,10 +410,10 @@ export async function redeemOverwatchCoins(url: string, label: string): Promise<
     // A storage miss only means the fallback page opens; never fatal.
   }
 
-  // active: true on purpose — the opposite reasoning of the watch's read
+  // Foreground on purpose (openUserTab) — the opposite reasoning of the watch's read
   // tab. This is a user action on their own points, and whatever the page
   // shows next (the Redeem press, a confirmation, the code) is theirs.
-  const tab = await chrome.tabs.create({ url: target, pinned: false, active: true })
+  const tab = await openUserTab(target)
   console.log(`Redeem: opened ${target} for "${label}".`)
 
   try {
