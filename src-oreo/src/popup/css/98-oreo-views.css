@@ -126,3 +126,32 @@
 
 /* the dock is in flow now; nothing may sit under it */
 .view:not(.today-view) { padding-bottom: var(--sp-4); }
+
+/* ---------- round 2 ---------- */
+/* Disabled = neutral. A faded gradient still reads as pressable. */
+.view:not(.today-view) .btn:disabled,
+.view:not(.today-view) .btn--primary:disabled,
+.view:not(.today-view) .btn--danger:disabled {
+  background: var(--surface-2);
+  color: var(--text-faint);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  opacity: 1;
+  filter: none;
+  cursor: not-allowed;
+}
+/* last row always clears the dock (dock is in flow; this is breathing room) */
+.view:not(.today-view) { padding-bottom: var(--sp-6); }
+.rb-values, .rb-list { padding-bottom: var(--sp-2); }
+
+/* Overwatch fold: collapsed by default under the catalog */
+.oreo-fold-card { padding: 0 !important; }
+.oreo-fold-summary { list-style: none; cursor: pointer; padding: var(--sp-3) var(--sp-4); min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-sm); font-weight: var(--fw-strong); border-radius: var(--r-tile); }
+.oreo-fold-summary::-webkit-details-marker { display: none; }
+.oreo-fold-summary::after { content: '›'; font-size: var(--fs-lg); color: var(--text-dim); transform: rotate(90deg); }
+.oreo-fold[open] > .oreo-fold-summary::after { transform: rotate(-90deg); }
+.oreo-fold[open] > .oreo-fold-summary { padding-bottom: var(--sp-2); }
+.oreo-fold > :not(summary) { margin: 0 var(--sp-4) var(--sp-4); }
+.oreo-fold > p { margin-top: var(--sp-2); }
+/* the catalog fills the view: no list height cap (the stage scrolls) */
+.rb-list, .rb-values { max-height: none; overflow: visible; }

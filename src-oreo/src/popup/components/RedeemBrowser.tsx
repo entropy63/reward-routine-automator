@@ -52,7 +52,11 @@ export function RedeemBrowser({
   const [openHref, setOpenHref] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
   const [confirm, setConfirm] = useState<Confirm>(null)
-  const [note, setNote] = useState('')
+  // The note under the browser; `error` comes from the reply's `ok: false`,
+  // never from the wording.
+  const [noteState, setNoteState] = useState<{ text: string; error: boolean }>({ text: '', error: false })
+  const note = noteState.text
+  const setNote = (text: string, error = false) => setNoteState({ text, error })
 
   const open: CatalogItem | null = items.find((i) => i.href === openHref) || null
   const detail = open ? catalog?.details[open.sku || open.href] : undefined
@@ -63,7 +67,7 @@ export function RedeemBrowser({
     setNote(refresh ? 'Reading the values again…' : '')
     send({ type: 'READ_REDEEM_ITEM', href: item.href, refresh }).then((r) => {
       setReading(false)
-      setNote(r.ok ? (r.error as string) || '' : (r.error as string) || 'The item could not be read.')
+      setNote(r.ok ? (r.error as string) || '' : (r.error as string) || 'The item could not be read.', !r.ok)
     })
   }
 
@@ -89,7 +93,7 @@ export function RedeemBrowser({
     setConfirm(null)
     setNote('Setting the goal…')
     send({ type: 'SET_REDEEM_GOAL', title: detail?.title || open.title, label: row.label, pts: row.points ?? 0, href: row.href, pushBing })
-      .then((r) => setNote(r.ok ? (r.note as string) || 'Goal set.' : (r.error as string) || 'The goal could not be set.'))
+      .then((r) => setNote(r.ok ? (r.note as string) || 'Goal set.' : (r.error as string) || 'The goal could not be set.', !r.ok))
   }
 
   const redeem = (row: Row) => {
@@ -175,7 +179,7 @@ export function RedeemBrowser({
               <ActionButton
                 busy={refreshing}
                 disabled={refreshing}
-                onClick={() => { setNote('Reading every redeem section…'); send({ type: 'REFRESH_REDEEM_CATALOG' }).then((r) => setNote(r.ok ? '' : (r.error as string) || '')) }}
+                onClick={() => { setNote('Reading every redeem section…'); send({ type: 'REFRESH_REDEEM_CATALOG' }).then((r) => setNote(r.ok ? '' : (r.error as string) || 'The catalog could not be read.', !r.ok)) }}
               >
                 Refresh
               </ActionButton>
@@ -204,7 +208,7 @@ export function RedeemBrowser({
           </motion.div>
         )}
       </AnimatePresence>
-      {note && <p className={`muted small rb-note${/could not|cannot|failed/i.test(note) ? ' rb-note--error' : ''}`} role="status" dir="auto">{note}</p>}
+      {note && <p className={`muted small rb-note${noteState.error ? ' rb-note--error' : ''}`} role="status" dir="auto">{note}</p>}
     </div>
   )
 }

@@ -126,7 +126,13 @@ export function Redeem({
 
   return (
     <motion.div className="view" variants={viewVariants} initial="initial" animate="enter" exit="exit">
-      <Card title="Overwatch coins">
+      <Card title="Browse the catalog">
+        <RedeemBrowser stats={stats} send={send} busy={busy} />
+      </Card>
+      {(variants.length > 0 || lastRedeem) && (
+      <Card className="oreo-fold-card">
+        <details className="oreo-fold">
+          <summary className="oreo-fold-summary">Overwatch coins</summary>
         {variants.length ? (
           <ul className="variant-list">
             {variants.map((variant) => {
@@ -188,10 +194,9 @@ export function Redeem({
             This amount costs {formatNumber(priceShown)} pts.
           </p>
         )}
+        </details>
       </Card>
-      <Card title="Browse the catalog">
-        <RedeemBrowser stats={stats} send={send} busy={busy} />
-      </Card>
+      )}
     </motion.div>
   )
 }
