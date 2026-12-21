@@ -1,23 +1,28 @@
-import { STREAKS } from '../../shared/settings.ts'
 import type { Stats } from '../../shared/storage.ts'
-import { streakWeek } from '../lib/streak-week.ts'
+import { plainStreakRows } from '../today/model.ts'
+import type { StreakRow } from '../today/model.ts'
 
 const STATUS = { completed: 'Completed', pending: 'Needs completion', future: 'Upcoming', unknown: 'Not verified' } as const
 
-export function WeeklyStreaks({ stats, compact = false }: { stats: Stats | null; compact?: boolean }) {
+// Compact per-streak rows: label, seven segments, one short status word on the
+// right. A streak that is off or not being kept up (no card read, or its day has
+// not moved in two days) is dimmed and says so in words, so colour is never the
+// only signal. Rows come from today/model.streakRows (pure, tested).
+// `stats` alone (the dashboard tile) draws every row as active.
+export function WeeklyStreaks({ rows, stats, compact = false }: { rows?: StreakRow[]; stats?: Stats | null; compact?: boolean }) {
+  const list = rows ?? plainStreakRows(stats ?? null)
   return <div className={`weekly-streaks${compact ? ' weekly-streaks--compact' : ''}`}>
-    {STREAKS.map(({ key, label }) => {
-      const value = stats?.activities?.[key]
-      const week = streakWeek(value, stats?.at)
-      return <div className="streak-week-row" key={key}>
-        <div className="streak-week-head"><span>{label}</span><span className={`streak-week-status streak-week-status--${week.current}`}>{STATUS[week.current]}</span></div>
-        <div className="streak-week" role="list" aria-label={`${label}: seven days`} title={value || 'Refresh to read this activity'}>
-          {week.days.map(day => <span key={day.label} role="listitem" className={`streak-week-segment${day.current ? ' streak-week-segment--current' : ''}`}
+    {list.map(({ key, label, days, active, note, reason }) => (
+      <div className={`streak-week-row${active ? '' : ' streak-week-row--idle'}`} key={key} title={reason || undefined}>
+        <span className="streak-week-name">{label}</span>
+        <div className="streak-week" role="list" aria-label={`${label}: seven days${active ? '' : ', not counted'}`}>
+          {days.map(day => <span key={day.label} role="listitem" className={`streak-week-segment${day.current ? ' streak-week-segment--current' : ''}`}
             data-state={day.state} aria-current={day.current ? 'date' : undefined} aria-label={`${day.label}: ${STATUS[day.state]}`} title={`${day.label}: ${STATUS[day.state]}`}>
-            <span className="streak-week-mark" aria-hidden="true">{day.state === 'pending' ? '•' : day.state === 'unknown' ? '–' : ''}</span>
+            <span className="streak-week-mark" aria-hidden="true">{day.state === 'pending' ? '•' : ''}</span>
           </span>)}
         </div>
+        <span className={`streak-week-val${active ? '' : ' streak-week-val--idle'}`}>{note}</span>
       </div>
-    })}
+    ))}
   </div>
 }

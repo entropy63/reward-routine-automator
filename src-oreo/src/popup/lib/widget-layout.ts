@@ -1,6 +1,7 @@
 export const POPUP_WIDGET_KEY = 'popupWidgetLayout'
 export const WIDGETS = [
   { id: 'balance', title: 'Balance' },
+  { id: 'search', title: 'Search points' },
   { id: 'streaks', title: "Today's streaks" },
   { id: 'history', title: 'Points history' },
   { id: 'goal', title: 'Points goal' },
@@ -11,9 +12,29 @@ export type WidgetSize = 'compact' | 'wide' | 'detailed'
 export interface PopupWidget { id: WidgetId; size: WidgetSize }
 export interface PopupWidgetLayout { v: 1; items: PopupWidget[] }
 
+/**
+ * Oreo's default board: Points (wide), then Search ring + Goal gauge as two
+ * half tiles side by side, then Streaks and the next routine. Without a goal the
+ * ring takes the whole row. Points history is folded into the Points tile's bars
+ * (it stays in the chooser as its own widget). Saved layout format is still v:1.
+ */
 export function defaultWidgets(hasGoal = false): PopupWidget[] {
-  return (['balance', 'streaks', 'history', ...(hasGoal ? ['goal'] : []), 'plan'] as WidgetId[])
-    .map(id => ({ id, size: 'wide' }))
+  return [
+    { id: 'balance', size: 'wide' },
+    { id: 'search', size: hasGoal ? 'compact' : 'wide' },
+    ...(hasGoal ? [{ id: 'goal', size: 'compact' } as PopupWidget] : []),
+    { id: 'streaks', size: 'wide' },
+    { id: 'plan', size: 'wide' },
+  ]
+}
+
+/** Pair up compact widgets: true when this item is a half tile with no partner (it should span the row). */
+export function lonelyCompact(items: PopupWidget[], index: number): boolean {
+  if (items[index]?.size !== 'compact') return false
+  let run = 0
+  for (let i = index; i >= 0 && items[i].size === 'compact'; i--) run++
+  const after = items[index + 1]?.size === 'compact'
+  return run % 2 === 1 && !after
 }
 
 /** An explicit empty board stays empty; malformed documents use safe defaults. */
