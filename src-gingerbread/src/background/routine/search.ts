@@ -24,8 +24,9 @@ import { tickShouldRun } from '../pure/tick-guard.ts'
 import { withDeadline, SEARCH_MAX_ATTEMPTS, SEARCH_ATTEMPT_MS, SEARCH_PAGE_LEASE_MS, nextSearchRunId } from '../pure/search-recovery.ts'
 import { createNormalTab } from '../core/normal-tabs.ts'
 import { awaitedQuery, startQueryPrefetch, recordSubmittedQuery } from '../queries/chain.ts'
-import { performHumanTypedSearchOnBing } from '../injections/typed-search.ts'
 import { rateSample, pushRateSample, learnedPointsPerSearch } from '../pure/search-rate.ts'
+import { typeSearchPiece } from '../injections/typed-search.ts'
+import { typingPlan, fitPlanToBudget, routeAfterTypedFailure, searchResultsUrl, isResultsPageFor } from '../pure/search-pacing.ts'
 import { KEYS, getLocal, setLocal } from '../../shared/storage.ts'
 import type { Stats } from '../../shared/storage.ts'
 import { refreshStats } from './reads.ts'
@@ -206,14 +207,42 @@ async function waitForSearchNavigation(tabId: number, query: string): Promise<vo
   const until = Date.now() + 10000
   while (Date.now() < until) {
     const tab = await withDeadline(chrome.tabs.get(tabId), 5000, 'Search navigation read')
-    try {
-      const url = new URL(tab.url || '')
-      if ((url.hostname === 'bing.com' || url.hostname.endsWith('.bing.com')) &&
-          url.pathname === '/search' && url.searchParams.get('q') === query) return
-    } catch { /* The page has not committed a URL yet. */ }
+    if (isResultsPageFor(tab.url, query)) return
     await sleep(250)
   }
   throw new Error('Search did not navigate to its results')
+}
+
+type Lease = { runId: number; attemptId: number; stopEpoch: number; expiresAt: number }
+
+// One instant page action. The page owns no pacing timers (see
+// injections/typed-search.ts); the worker's sleep() below is the clock, so a
+// covered or hidden routine window cannot stretch typing past its lease.
+async function pageStep(tabId: number, op: 'open' | 'type' | 'submit', text: string, lease: Lease) {
+  const [injection] = await withDeadline(chrome.scripting.executeScript({
+    target: { tabId },
+    func: typeSearchPiece,
+    args: [op, text, lease],
+  }), 15000, 'Search typing')
+  return (injection?.result ?? { ok: false, reason: 'no-result' }) as { ok: boolean; reason?: string }
+}
+
+// Types the query piece by piece and submits. Returns the failure reason, or
+// null once the submit is queued. `stale` is the caller's stop/supersede check.
+async function typeQueryFromWorker(tabId: number, query: string, lease: Lease, stale: () => Promise<boolean>): Promise<string | null> {
+  const opened = await pageStep(tabId, 'open', '', lease)
+  if (!opened.ok) return opened.reason || 'open-failed'
+  const plan = fitPlanToBudget(typingPlan(query), lease.expiresAt - Date.now() - 5000)
+  for (const step of plan.steps) {
+    if (await stale()) throw new Error('stopped')
+    const typed = await pageStep(tabId, 'type', step.text, lease)
+    if (!typed.ok) return typed.reason || 'typing-failed'
+    await sleep(step.waitAfterMs)
+  }
+  await sleep(plan.submitWaitMs)
+  if (await stale()) throw new Error('stopped')
+  const submitted = await pageStep(tabId, 'submit', '', lease)
+  return submitted.ok ? null : submitted.reason || 'submit-failed'
 }
 
 async function failSearchAttempt(runId: number, attemptId: number, reason: string): Promise<void> {
@@ -360,16 +389,20 @@ export async function tick(): Promise<void> {
       await setLocal(KEYS.lastQuery, { api: selected.api, text: query })
       const expiresAt = Math.min(Date.now() + SEARCH_PAGE_LEASE_MS, attemptStartedAt + SEARCH_ATTEMPT_MS - 10000)
       if (expiresAt <= Date.now()) throw new Error('Search typing lease expired')
-      const [injection] = await withDeadline(chrome.scripting.executeScript({
-        target: { tabId: tabId! },
-        func: performHumanTypedSearchOnBing,
-        args: [query, { runId: runId!, attemptId, stopEpoch: state.stopEpoch, expiresAt }],
-      }), SEARCH_PAGE_LEASE_MS + 5000, 'Search typing')
-      if (!injection?.result?.ok) throw new Error(injection?.result?.reason || 'Search input or submission unavailable')
+      const lease: Lease = { runId: runId!, attemptId, stopEpoch: state.stopEpoch, expiresAt }
+      const typingStartedAt = Date.now()
+      // Every search is typed (Ali's call, 74ea01a). The results URL is only the
+      // fallback for a page with no search box or submit control.
+      const failure = await typeQueryFromWorker(tabId!, query, lease, stale)
+      if (failure) {
+        if (routeAfterTypedFailure(failure) !== 'url') throw new Error(failure)
+        console.warn(`Typed search unavailable (${failure}); using the results URL.`)
+        await withDeadline(chrome.tabs.update(tabId!, { url: searchResultsUrl(query), active: true }), 5000, 'Search results navigation')
+      }
       if (await stale()) throw new Error('stopped')
       await waitForSearchNavigation(tabId!, query)
       await withDeadline(recordSubmittedQuery(query), 2000, 'Query history write').catch(error => console.warn('Search history write failed:', error))
-      return Number(injection.result.busyMs) || 0
+      return Date.now() - typingStartedAt
     }
     const busyMs = await withDeadline(perform(), SEARCH_ATTEMPT_MS, 'Search attempt')
     if (await stale()) return

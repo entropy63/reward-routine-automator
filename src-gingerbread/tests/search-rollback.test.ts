@@ -5,6 +5,7 @@ import { stripTypeScriptTypes } from 'node:module'
 import { createContext, runInContext } from 'node:vm'
 import { withDeadline, nextSearchRunId, SEARCH_MAX_ATTEMPTS, SEARCH_ATTEMPT_MS, SEARCH_PAGE_LEASE_MS } from '../src/background/pure/search-recovery.ts'
 import { tickShouldRun } from '../src/background/pure/tick-guard.ts'
+import { fitPlanToBudget, routeAfterTypedFailure, searchResultsUrl, isResultsPageFor } from '../src/background/pure/search-pacing.ts'
 
 // Execute the real driver and storage boundary together, with only browser,
 // network and scheduling effects replaced. This catches flags that are written
@@ -22,6 +23,7 @@ function harness(batchExtras: any = {}, stopAtLoad = false, options: any = {}) {
   const navigations: any[] = []
   const delays: number[] = []
   const typedSearch = () => {}
+  let typed = ''
   const logs: any[] = []
   let url = 'https://www.bing.com/'
   let tailRuns = 0
@@ -33,7 +35,10 @@ function harness(batchExtras: any = {}, stopAtLoad = false, options: any = {}) {
     SEARCH_MAX_ATTEMPTS, SEARCH_ATTEMPT_MS, SEARCH_PAGE_LEASE_MS, nextSearchRunId,
     withDeadline: (work: Promise<any>, ms: number, label: string) => options.timeoutAt === label
       ? (work.catch(() => {}), Promise.reject(new Error(`${label} timed out`))) : withDeadline(work, ms, label),
-    URL,
+    URL, fitPlanToBudget, routeAfterTypedFailure, searchResultsUrl, isResultsPageFor,
+    // One step for the whole query so a search's typing takes a known 650ms of
+    // mocked time (the driver's busy time feeds the next delay).
+    typingPlan: (query: string) => ({ steps: [{ text: query, waitAfterMs: 650 }], submitWaitMs: 0 }),
     sleep: async (ms: number) => { time += ms },
     createNormalTab: async () => { created++; url = 'https://www.bing.com/'; return { id: 7 } },
     ensureBingTab: async () => { created++; return 7 },
@@ -52,20 +57,29 @@ function harness(batchExtras: any = {}, stopAtLoad = false, options: any = {}) {
           id: 7, status: 'complete', url: options.pendingUrl && !injections.length && !created ? '' : url,
           ...(options.pendingUrl && !injections.length && !created ? { pendingUrl: options.pendingUrl } : {}),
         } },
-        update: async (...args: any[]) => { navigations.push(args) },
+        update: async (...args: any[]) => { navigations.push(args); if (args[1]?.url) url = args[1].url },
       },
       scripting: { executeScript: async (options: any) => {
-        injections.push(options)
-        if (hOptions.deferInjection && injections.length === 1) {
-          return new Promise(resolve => { completeInjection = () => resolve([{ result: { ok: true, busyMs: 650 } }]) })
+        // The page now performs one instant action per call; the driver paces.
+        // 'submit' is recorded as THE injection of a search (one per search), with
+        // the typed text as args[0] and the lease as args[1], as before.
+        const [op, text, lease] = options.args
+        if (op === 'open') {
+          typed = ''
+          if (hOptions.throwInjection) throw new Error('injection failed')
+          if (hOptions.neverInjection) return new Promise(() => {})
+          return [{ result: hOptions.missingInput ? { ok: false, reason: 'missing-input' } : { ok: true } }]
         }
-        if (hOptions.throwInjection) throw new Error('injection failed')
-        if (hOptions.neverInjection) return new Promise(() => {})
-        if (!hOptions.noNavigation) url = `https://www.bing.com/search?q=${encodeURIComponent(options.args[0])}`
-        return [{ result: hOptions.missingInput ? { ok: false, reason: 'missing-input' } : { ok: true, busyMs: 650 } }]
+        if (op === 'type') { typed += text; return [{ result: { ok: true } }] }
+        injections.push({ ...options, args: [typed, lease] })
+        if (hOptions.deferInjection && injections.length === 1) {
+          return new Promise(resolve => { completeInjection = () => resolve([{ result: { ok: true } }]) })
+        }
+        if (!hOptions.noNavigation) url = `https://www.bing.com/search?q=${encodeURIComponent(typed)}`
+        return [{ result: { ok: true } }]
       } },
     },
-    performHumanTypedSearchOnBing: typedSearch,
+    typeSearchPiece: typedSearch,
     waitForTabComplete: async () => {
       if (stopAtLoad) { stored.stopEpoch++; stored.batch = null }
       return true
@@ -177,7 +191,7 @@ test('stopping while the page loads prevents typing and rescheduling', async () 
   assert.equal(h.state().batch, null)
 })
 
-for (const options of [{ throwInjection: true }, { missingInput: true }, { noNavigation: true }, { neverInjection: true, timeoutAt: 'Search typing' }]) {
+for (const options of [{ throwInjection: true }, { noNavigation: true }, { neverInjection: true, timeoutAt: 'Search typing' }]) {
   test(`failed search retains remaining and persists bounded retries ${JSON.stringify(options)}`, async () => {
     const h = harness({}, false, options)
     for (let attempt = 1; attempt <= 3; attempt++) {
@@ -299,4 +313,20 @@ test('finished search releases its ownership before final routine retries start 
   await h.tick()
   assert.equal(h.injections.length, 2)
   assert.equal(h.state().batch.remaining, 1)
+})
+
+test('a page with no search box falls back to the results URL and still counts the search', async () => {
+  const h = harness({}, false, { missingInput: true })
+  await h.tick()
+  assert.equal(h.injections.length, 0) // nothing was typed
+  assert.ok(h.navigations.some(([, patch]) => patch.url === 'https://www.bing.com/search?q=a%20meaningful%20query'))
+  assert.equal(h.state().batch.remaining, 3)
+  assert.equal(h.state().batch.retryCount, 0)
+})
+
+test('the page-side typing no longer depends on page timers: the worker sleeps between pieces', async () => {
+  const h = harness()
+  await h.tick()
+  assert.equal(h.injections.length, 1)
+  assert.deepEqual(h.delays, [SEARCH_ATTEMPT_MS, 5650]) // 650ms of worker-paced typing + 5s delay
 })
