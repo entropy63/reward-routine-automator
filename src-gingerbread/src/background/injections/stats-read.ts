@@ -34,7 +34,11 @@ export function readRewardsStats(timeoutMs: number, waitMode?: string) {
           bingApp: null,
           visualSearch: null
         },
-        keepEarning: null
+        keepEarning: null,
+        perksText: null,
+        dailySetText: null,
+        keepEarningText: null,
+        streakCards: null
       };
     }
 
@@ -615,6 +619,87 @@ export function readRewardsStats(timeoutMs: number, waitMode?: string) {
       pressButton(toggle);
     }
 
+    // ---- Goal-estimate reads (6.12.0). RAW TEXT ONLY: this page-side code
+    // never interprets numbers; pure/earning-rules parses them (and is tested
+    // against fixture strings). Every helper answers null on a miss and is
+    // wrapped so a surprise can never break the main read.
+    function smallestWith(pattern) {
+      let best = null;
+      for (const el of Array.from(document.querySelectorAll("p, span, div, h1, h2, h3, h4, a, li"))) {
+        const t = textOf(el);
+        if (t.length > 400 || !pattern.test(t)) continue;
+        if (!best || t.length < textOf(best).length) best = el;
+      }
+      return best;
+    }
+
+    // The dashboard's perks block: climb from the level-up label until the
+    // block also holds the default-search label (or gets too big to be it).
+    function perksTextValue() {
+      let el = smallestWith(/monthly level up bonus/i);
+      if (!el) return null;
+      for (let hops = 0; hops < 5 && el.parentElement; hops++) {
+        if (/default search bonus/i.test(textOf(el))) break;
+        el = el.parentElement;
+        if (textOf(el).length > 700) break;
+      }
+      const text = textOf(el);
+      return text.length <= 700 ? text : null;
+    }
+
+    // The Daily set section: its heading's block, up to 4 hops, stopping at the
+    // first ancestor that carries point values ("10 pts").
+    function dailySetTextValue() {
+      const heading = Array.from(document.querySelectorAll("h1, h2, h3, h4, p, span")).find(
+        el => /^daily set$/i.test(textOf(el))
+      );
+      let el = heading;
+      for (let hops = 0; el && hops < 4; hops++) {
+        el = el.parentElement;
+        if (el && /\d\s*pts?\b/i.test(textOf(el)) && textOf(el).length < 500) return textOf(el);
+      }
+      return null;
+    }
+
+    function keepEarningTextValue() {
+      const heading = keepEarningHeading();
+      if (!heading) return null;
+      const text = textOf(heading.parentElement || heading);
+      return text.length <= 300 ? text : textOf(heading).slice(0, 300);
+    }
+
+    // One streak card's text + its progress bar max (the day-7 reward).
+    function streakCardRaw(titlePattern) {
+      const titles = Array.from(document.querySelectorAll("p.text-globalBody2Strong"));
+      const title = titles.find(el => titlePattern.test(textOf(el)));
+      if (!title) return null;
+      let root = title.parentElement;
+      for (let hops = 0; hops < 8 && root; hops++) {
+        if (root.classList && root.classList.contains("cursor-pointer")) break;
+        root = root.parentElement;
+      }
+      if (!root) root = title.parentElement;
+      const text = textOf(root).slice(0, 600);
+      const bar = root.querySelector("[aria-valuemax]");
+      const max = bar ? Number(bar.getAttribute("aria-valuemax")) : null;
+      return { text, max: Number.isFinite(max) ? max : null };
+    }
+
+    function safely(fn) {
+      try { return fn(); } catch (e) { return null; }
+    }
+
+    function streakCardsRaw() {
+      const cards = {
+        search: safely(() => streakCardRaw(/bing search/i)),
+        dailySet: safely(() => streakCardRaw(/daily set/i)),
+        edge: safely(() => streakCardRaw(/edge/i)),
+        bingApp: safely(() => streakCardRaw(/(bing|mobile) app/i)),
+        visual: safely(() => streakCardRaw(/visual search/i))
+      };
+      return Object.values(cards).some(v => v != null) ? cards : null;
+    }
+
     function readAll() {
       if (waitMode === "search") return { ...emptyStats(), searchPoints: searchPointsValue() };
       return {
@@ -645,7 +730,12 @@ export function readRewardsStats(timeoutMs: number, waitMode?: string) {
         },
         // The Keep-earning section's verdict counts — best-effort like the
         // breakdown, with its own bounded window in complete().
-        keepEarning: keepEarningCount()
+        keepEarning: keepEarningCount(),
+        // Goal-estimate reads: raw text, parsed in pure/merge-stats.
+        perksText: safely(perksTextValue),
+        dailySetText: safely(dailySetTextValue),
+        keepEarningText: safely(keepEarningTextValue),
+        streakCards: streakCardsRaw()
       };
     }
 

@@ -144,3 +144,22 @@ test('a never-reachable pace returns no-data instead of looping forever', () => 
   const e = estimateGoal(input({ target: 10_000_000, searchPoints: '1/1' }))
   assert.equal(e.days, null)
 })
+
+import { estimateFromState } from '../src/background/pure/estimate.ts'
+import { DEFAULT_SETTINGS } from '../src/shared/settings.ts'
+
+test('estimateFromState wires settings, stats and histories into one estimate', () => {
+  const stats = {
+    availablePoints: '9,967', readyToClaim: '0', dailyStreak: '101 days', stampBonus: '11/12', searchPoints: '60/150',
+    activities: { bingSearch: null, dailySet: '3/3', bingApp: null, visualSearch: null },
+    streakCards: { search: { day: 6, of: 7, next: 3, final: 100, guessed: false } },
+    perks: { levelUp: 420, defaultSearch: 210 }, dailySetPts: 30,
+  } as any
+  const settings = { ...DEFAULT_SETTINGS, goalMode: 'redeem' as const, goalRedeemPts: 10000, goalRedeemLabel: 'Overwatch Coins', runsPerDay: 2 }
+  const e = estimateFromState({ settings, stats, history: [], today: '2026-12-21',
+    streakHistory: [{ day: '2026-12-20', d: { search: 5 } }] })
+  assert.equal(e.status, 'ok')
+  // 33 to go: search today 90 reaches it on day 1
+  assert.equal(e.days, 1); assert.equal(e.runs, 2)
+  assert.equal(estimateFromState({ settings: { ...settings, goalRedeemPts: 0, redeemGoalPts: 0 }, stats, history: [], streakHistory: [], today: '2026-12-21' }).status, 'no-goal')
+})

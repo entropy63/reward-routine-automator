@@ -10,6 +10,9 @@ import { localDayKey } from '../../background/core/day.ts'
 import { HistoryChart } from '../../pages/dashboard/HistoryChart.tsx'
 import { viewVariants } from '../fx/motion-presets.ts'
 import { PointsRing } from '../components/PointsRing.tsx'
+import { EstimateCard } from '../components/EstimateCard.tsx'
+import { useEstimate } from '../hooks/useEstimate.ts'
+import { effectiveGoal } from '../../background/pure/earning-rules.ts'
 import { GoalBar } from '../components/GoalBar.tsx'
 import { WeeklyStreaks } from '../components/WeeklyStreaks.tsx'
 import { PopupWidget } from '../components/PopupWidget.tsx'
@@ -24,15 +27,17 @@ export function Today({ settings, stats, history, motionOn, editing, onEditingCh
   settings: Settings; stats: Stats | null; history: HistoryEntry[]; motionOn: boolean
   editing: boolean; onEditingChange: (editing: boolean) => void
 }) {
-  const layout = usePopupWidgets(settings.redeemGoalPts > 0)
+  const layout = usePopupWidgets(effectiveGoal(settings).target > 0)
   const available = parsePoints(stats?.availablePoints)
   const shown = useCountUp(available, motionOn)
   const pair = progressPair(stats?.searchPoints)
   const fresh = statsAreCurrent(stats)
   const delta = earnedToday(history, localDayKey())
-  const goal = settings.redeemGoalPts
+  const { target: goal, label: goalLabel } = effectiveGoal(settings)
   const perDay = trendPerDay(history)
-  const daysLeft = goalDaysRemaining(available == null ? NaN : available, goal, perDay)
+  const estimate = useEstimate(settings)
+  // The source-by-source estimate leads; the plain balance trend is the fallback.
+  const daysLeft = estimate.status === 'ok' ? estimate.days : goalDaysRemaining(available == null ? NaN : available, goal, perDay)
   const plan = enabledRoutinePlan(settings, stats)
 
   const toggle = (id: string, visible: boolean) => {
@@ -60,7 +65,7 @@ export function Today({ settings, stats, history, motionOn, editing, onEditingCh
       {size === 'detailed' && <p className="widget-footnote">Each bar shows the recorded change in balance for that day.</p>}
     </>
     if (id === 'goal') return goal > 0
-      ? <GoalBar balance={available} target={goal} daysRemaining={daysLeft} animate={motionOn} />
+      ? <><GoalBar balance={available} target={goal} daysRemaining={daysLeft} animate={motionOn} label={goalLabel} /><EstimateCard estimate={estimate} details={!compact} /></>
       : <p className="muted small">Choose a points goal in Settings to track your progress here.</p>
     return <>
       {!settings.startupEnabled && <p className="widget-footnote">Auto-start is off.</p>}

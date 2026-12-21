@@ -9,6 +9,9 @@
 // height, not its index — the steps are a lattice.
 
 import { HistoryChart } from '../HistoryChart.tsx'
+import { EstimateCard } from '../../../popup/components/EstimateCard.tsx'
+import { useEstimate } from '../../../popup/hooks/useEstimate.ts'
+import { effectiveGoal } from '../../../background/pure/earning-rules.ts'
 import { GoalBar } from '../../../popup/components/GoalBar.tsx'
 import { usePointsHistory, useStats } from '../../../popup/hooks/useStats.ts'
 import { formatNumber } from '../../../popup/lib/format.ts'
@@ -23,9 +26,10 @@ export function HistoryTile({ seat, ...rest }: TileProps) {
   const stats = useStats()
 
   const available = parsePoints(stats?.availablePoints)
-  const goal = settings.redeemGoalPts
+  const { target: goal, label: goalLabel } = effectiveGoal(settings)
   const perDay = trendPerDay(history)
-  const daysLeft = goalDaysRemaining(available == null ? NaN : available, goal, perDay)
+  const estimate = useEstimate(settings)
+  const daysLeft = estimate.status === 'ok' ? estimate.days : goalDaysRemaining(available == null ? NaN : available, goal, perDay)
   // The seat's own height picks the variant — 1-tall seats are the compact
   // strip, 2-tall seats the full chart.
   const compact = seat.h === 1
@@ -48,7 +52,8 @@ export function HistoryTile({ seat, ...rest }: TileProps) {
       </p>
       {goal > 0 && (
         <div className="dash-goal">
-          <GoalBar balance={available} target={goal} daysRemaining={daysLeft} animate={animate} />
+          <GoalBar balance={available} target={goal} daysRemaining={daysLeft} animate={animate} label={goalLabel} />
+          <EstimateCard estimate={estimate} details={!compact} />
         </div>
       )}
     </Tile>

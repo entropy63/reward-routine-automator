@@ -13,9 +13,12 @@
 // falling balance never produces "0 days", fewer than 5 days of history → rough.
 
 import type { HistoryEntry } from '../../shared/storage.ts'
-import { trendPerDay } from './history.ts'
+import type { Settings } from '../../shared/settings.ts'
+import type { Stats } from '../../shared/storage.ts'
+import { parsePoints, trendPerDay } from './history.ts'
+import { parseStarCount, parseStreak } from './streaks.ts'
 import {
-  STAMP_BONUS_PTS, STAMP_TARGET, STREAK_KEYS, STREAK_LABEL, addDays, streakIsActive, streakReward,
+  STAMP_BONUS_PTS, STAMP_TARGET, STREAK_KEYS, effectiveGoal, STREAK_LABEL, addDays, streakIsActive, streakReward,
 } from './earning-rules.ts'
 import type { StreakCard, StreakDayRow, StreakKey, StreakMode } from './earning-rules.ts'
 
@@ -246,4 +249,39 @@ export function estimateGoal(input: EstimateInput): Estimate {
     rough: input.history.length < ROUGH_BELOW_DAYS, perDay: needed / days,
     date: addDays(input.today, days - 1), breakdown: rows, warnings,
   }
+}
+
+// Glue: the saved settings + last stats + histories → one estimate. The popup
+// and the dashboard both call this, so they can never disagree.
+export function estimateFromState(state: {
+  settings: Settings
+  stats: Stats | null
+  history: HistoryEntry[]
+  streakHistory: StreakDayRow[]
+  today: string
+}): Estimate {
+  const { settings, stats, history, streakHistory, today } = state
+  const goal = effectiveGoal(settings)
+  const available = parsePoints(stats?.availablePoints)
+  const ds = parseStreak(stats?.activities?.dailySet)
+  const star = parseStarCount(stats?.stampBonus)
+  return estimateGoal({
+    balance: available, target: goal.target, today, history,
+    searchPoints: stats?.searchPoints ?? null,
+    dailySetTilePts: stats?.dailySetPts ?? null,
+    dailySetProgress: ds && ds.done != null && ds.total != null ? { done: ds.done, total: ds.total } : null,
+    keepEarning: stats?.keepEarning ?? null,
+    streakCards: stats?.streakCards ?? {},
+    streakModes: {
+      search: settings.streakSearchMode, dailySet: settings.streakDailySetMode, edge: settings.streakEdgeMode,
+      bingApp: settings.streakBingAppMode, visual: settings.streakVisualMode,
+    },
+    streakHistory,
+    stamps: star ? { lit: star.lit, total: star.total } : null,
+    perks: stats?.perks ?? null,
+    levelUpSetting: settings.bonusLevelUpPts,
+    defaultSearchSetting: settings.bonusDefaultSearchPts,
+    defaultSearchBing: settings.defaultSearchBing,
+    runsPerDay: settings.runsPerDay,
+  })
 }

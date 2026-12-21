@@ -9,17 +9,21 @@ export function GoalBar({
   target,
   daysRemaining,
   animate,
+  label,
 }: {
   balance: number | null
   target: number
   daysRemaining: number | null
   animate: boolean
+  // The saved Redeem card's name, when the goal is a card rather than a number.
+  label?: string
 }) {
   const pct = balance != null && target > 0 ? Math.max(0, Math.min(1, balance / target)) : 0
   const reached = balance != null && balance >= target
 
   return (
     <div className="goal">
+      {label && <div className="goal-label" title={label}>{label}</div>}
       <div className="goal-track">
         <motion.span
           className="goal-fill"

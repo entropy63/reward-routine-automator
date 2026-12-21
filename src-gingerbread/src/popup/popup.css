@@ -1190,3 +1190,93 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .app ::-webkit-scrollbar, .das
   .tabbar .tab, .card, .dash-panel, .dash-edit-bar { backdrop-filter: none !important; background: var(--surface) !important; }
 }
 @media (prefers-reduced-motion: reduce) { .tabbar .tab { transition: none; } }
+
+/* ---------- goal label + estimate card (6.12.0) ---------- */
+.goal-label {
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.est {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+.est-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.est-days {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.est-runs,
+.est-sub,
+.est-line--dim {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.est-sub,
+.est-line,
+.est-warn {
+  margin: 0;
+}
+.est-line {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.est-warn {
+  font-size: 12px;
+  color: var(--warn);
+}
+.est-more summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--accent);
+  width: fit-content;
+}
+.est-rows {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.est-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+}
+.est-row--off {
+  opacity: 0.6;
+}
+.est-row-label small {
+  display: block;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+.est-row-pts {
+  font-variant-numeric: tabular-nums;
+}
+.est-tag {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--line-soft);
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+.est-tag--read {
+  color: var(--ok);
+}
+.est-tag--guessed {
+  color: var(--warn);
+}

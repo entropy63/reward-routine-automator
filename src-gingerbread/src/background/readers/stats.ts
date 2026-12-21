@@ -26,9 +26,11 @@ import { setLastStatsLog } from '../core/log.ts'
 import { recordRunEvent } from '../core/run-history.ts'
 import { getSettings } from '../../shared/settings.ts'
 import { KEYS, getLocal, setLocal } from '../../shared/storage.ts'
-import type { HistoryEntry, RawStats, Stats } from '../../shared/storage.ts'
+import type { HistoryEntry, RawStats, Stats, StreakHistory } from '../../shared/storage.ts'
 import { mergeStats } from '../pure/merge-stats.ts'
 import { parsePoints, recordDay } from '../pure/history.ts'
+import { recordStreakDay } from '../pure/earning-rules.ts'
+import { parseStreak } from '../pure/streaks.ts'
 import { readRewardsStats } from '../injections/stats-read.ts'
 import { readCouponCount } from '../injections/coupons.ts'
 import { REWARDS_DASHBOARD, REWARDS_EARN } from './rewards-section.ts'
@@ -448,6 +450,23 @@ async function collectStats(scope: 'full' | 'search', publish: (stats: Stats, ep
         const history = await withDeadline(getLocal<HistoryEntry[]>(KEYS.pointsHistory), availableMs(5000), 'Stats history')
         if (!(await unavailable())) {
           await saveReadValue(KEYS.pointsHistory, recordDay(history, localDayKey(), points))
+        }
+      }
+      // The goal-estimate's own small history (6.12.0): per-day streak
+      // positions plus what the daily set and keep-earning paid, so "is this
+      // streak being kept up" and the learned averages have something to read.
+      // Best-effort: a failure here never touches the stats read above.
+      if (scope === 'full' && !(await unavailable())) {
+        try {
+          const dailySet = parseStreak(merged.activities?.dailySet)
+          const dailySetDone = !!dailySet && dailySet.done != null && dailySet.total != null && dailySet.total > 0 && dailySet.done >= dailySet.total
+          const previous = await withDeadline(getLocal<StreakHistory>(KEYS.streakHistory), availableMs(5000), 'Stats streak history')
+          await saveReadValue(KEYS.streakHistory, recordStreakDay(previous, localDayKey(), merged.streakCards || {}, {
+            dailySetPts: dailySetDone ? merged.dailySetPts : null,
+            keepEarningPts: merged.keepEarningPts ? merged.keepEarningPts.earned : null,
+          }))
+        } catch (e) {
+          console.warn('Stats: could not record the streak history:', e)
         }
       }
     } else {

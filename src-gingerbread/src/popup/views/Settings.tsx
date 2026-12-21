@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { motion, Reorder } from 'framer-motion'
-import type { Appearance, BackgroundStyle, Settings as SettingsShape, StepId, TabCloseMode, ThemeName } from '../../shared/settings.ts'
+import type { Appearance, BackgroundStyle, Settings as SettingsShape, StepId, StreakMode, TabCloseMode, ThemeName } from '../../shared/settings.ts'
 import { DEFAULT_SETTINGS, ENABLED_KEY, STEP_LABEL } from '../../shared/settings.ts'
 import { slotMissingDefaults } from '../../background/pure/orders.ts'
 import { parseTimeOfDay, to12Hour, from12Hour, type Meridiem } from '../../background/pure/schedule.ts'
@@ -21,6 +21,14 @@ const SECTION_LABELS: Record<string, string> = {
   redeem: 'Redeem',
   activity: 'Activity',
 }
+
+const STREAK_MODE_ROWS: { key: 'streakSearchMode' | 'streakDailySetMode' | 'streakEdgeMode' | 'streakBingAppMode' | 'streakVisualMode'; label: string }[] = [
+  { key: 'streakSearchMode', label: 'Search streak' },
+  { key: 'streakDailySetMode', label: 'Daily set streak' },
+  { key: 'streakEdgeMode', label: 'Edge streak' },
+  { key: 'streakBingAppMode', label: 'Bing app streak' },
+  { key: 'streakVisualMode', label: 'Visual search streak' },
+]
 
 const CLOSE_TOGGLES: { key: keyof SettingsShape; label: string }[] = [
   { key: 'closeTabsAfterManualRun', label: 'After a manual run' },
@@ -446,6 +454,38 @@ export function Settings({
         </Row>
         <Row label="Keep earning — max tiles" hint="0 = all of today's">
           <NumberField value={settings.keepEarningMaxTiles} min={0} max={20} onCommit={(n) => save({ keepEarningMaxTiles: n })} ariaLabel="Keep earning max tiles" />
+        </Row>
+      </Card>
+
+      <Card title="Goal estimate">
+        <Row label="Runs per day" hint="Turns days into runs">
+          <NumberField value={settings.runsPerDay} min={1} max={24} onCommit={(n) => save({ runsPerDay: n })} ariaLabel="Runs per day" />
+        </Row>
+        <Row label="Bing is my default search" hint="Counts the default-search bonus">
+          <Switch checked={settings.defaultSearchBing} onChange={(v) => toggle('defaultSearchBing', v)} label="Bing is my default search" />
+        </Row>
+        <div className="set-subhead">Streaks — auto counts one only while it keeps moving</div>
+        {STREAK_MODE_ROWS.map(({ key, label }) => (
+          <Row key={key} label={label}>
+            <Segmented<StreakMode>
+              value={settings[key]}
+              options={[{ value: 'auto', label: 'Auto' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]}
+              onChange={(v) => save({ [key]: v } as Partial<SettingsShape>)}
+              ariaLabel={label}
+            />
+          </Row>
+        ))}
+        <div className="set-subhead">Monthly bonuses — used when the page read misses</div>
+        <Row label="Level-up bonus" hint="Paid on the 1st">
+          <NumberField value={settings.bonusLevelUpPts} min={0} max={100000} suffix="pts" onCommit={(n) => save({ bonusLevelUpPts: n })} ariaLabel="Level-up bonus points" />
+        </Row>
+        <Row label="Default-search bonus" hint="Paid on the 1st">
+          <NumberField value={settings.bonusDefaultSearchPts} min={0} max={100000} suffix="pts" onCommit={(n) => save({ bonusDefaultSearchPts: n })} ariaLabel="Default-search bonus points" />
+        </Row>
+        <Row label="Reset bonuses" hint={`Back to ${DEFAULT_SETTINGS.bonusLevelUpPts} and ${DEFAULT_SETTINGS.bonusDefaultSearchPts}`}>
+          <button type="button" className="btn btn--sm" onClick={() => void save({
+            bonusLevelUpPts: DEFAULT_SETTINGS.bonusLevelUpPts, bonusDefaultSearchPts: DEFAULT_SETTINGS.bonusDefaultSearchPts,
+          })}>Reset to defaults</button>
         </Row>
       </Card>
 
