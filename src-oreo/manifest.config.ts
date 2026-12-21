@@ -55,6 +55,11 @@ export default defineManifest({
       suggested_key: { default: 'Alt+Shift+X' },
       description: 'Stop the running routine',
     },
+    // Oreo 8.0.0: pause / resume (a toggle), ignored until shortcuts are on.
+    'pause-routine': {
+      suggested_key: { default: 'Alt+Shift+P' },
+      description: 'Pause or resume the running routine',
+    },
   },
   action: {
     default_title: 'Reward Routine Automator — Oreo',

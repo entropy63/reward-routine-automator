@@ -4,6 +4,9 @@
 
 export type DockTabId = 'today' | 'redeem' | 'activity' | 'settings'
 
+/** Popup views that are not dock tabs. */
+export type ViewId = DockTabId | 'runNow'
+
 export interface DockTab {
   id: DockTabId
   label: string
@@ -19,4 +22,8 @@ export interface StatusChipState {
   text: string
   live: boolean
   paused?: boolean
+  error?: boolean
 }
+
+/** The pause popover's state; shared by the pure logic and the component. */
+export type PauseUiState = 'running' | 'pausing' | 'paused' | 'resuming'

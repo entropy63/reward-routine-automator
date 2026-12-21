@@ -214,8 +214,8 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
 // buttons, and ignored while Settings > Keyboard shortcuts is off.
 chrome.commands?.onCommand.addListener((command) => {
   getSettings()
-    .then((settings) => {
-      const type = shouldHandleCommand(command, settings)
+    .then(async (settings) => {
+      const type = shouldHandleCommand(command, settings, command === 'pause-routine' ? await readRunState() : undefined)
       return type ? handleMessage({ type }) : undefined
     })
     .catch((e) => console.warn('Shortcut failed:', e))

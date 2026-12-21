@@ -5,3 +5,136 @@
  * [data-paused] .dock .dock__centre .run-btn[data-mode](__badge)
  * .pause-pop(__btn)[data-state]. Tokens: --bar-h --dock-h --dock-gap --grad-btn
  * --live --stop --focus. Motion goes in 99-oreo-motion.css, not here. */
+
+/* ====================== Top bar ====================== */
+.app > .topbar {
+  position: relative; z-index: 5; flex: none;
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: var(--sp-2);
+  box-sizing: border-box; height: var(--bar-h); padding: 0 var(--sp-3);
+  border: 0; border-bottom: 1px solid transparent;
+  background: transparent; backdrop-filter: none; box-shadow: none;
+}
+/* Solid backing by default (Settings: Top bar background); off = see the backdrop through it. */
+.app[data-top-bar-background='true'] > .topbar { background: var(--bg); border-bottom-color: var(--line-soft, var(--line)); }
+.app > .topbar .brand { flex: 1 1 auto; gap: var(--sp-2); min-width: 0; }
+.app > .topbar .brand-glyph { width: 28px; height: 28px; border-radius: 8px; }
+.app > .topbar .brand-title { font-size: var(--fs-lg); font-weight: 650; letter-spacing: -0.02em; }
+.app > .topbar .topbar-actions { flex: none; max-width: none; flex-wrap: nowrap; gap: 2px; margin: 0; }
+.app > .topbar .icon-btn { width: 34px; height: 34px; border-radius: var(--r-ctl); font-size: 18px; }
+.app > .stage { box-sizing: border-box; scroll-padding-bottom: var(--sp-3); }
+.app .view { padding-bottom: var(--sp-3); }
+
+/* ====================== Status chip ====================== */
+.status-chip {
+  display: inline-flex; align-items: center; gap: 7px; flex: 0 1 auto; min-width: 0; max-width: 168px; height: 28px;
+  box-sizing: border-box; padding: 0 11px 0 9px; margin: 0;
+  border: 1px solid var(--line); border-radius: var(--r-full);
+  background: var(--surface-2); color: var(--text-dim);
+  font: inherit; font-size: var(--fs-xs); font-weight: 600; line-height: 1;
+}
+button.status-chip { cursor: pointer; }
+button.status-chip:hover { color: var(--text); border-color: color-mix(in srgb, var(--text) 24%, var(--line)); }
+.status-chip__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-chip__dot { position: relative; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); }
+.status-chip__dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: inherit; opacity: 0; }
+.status-chip[data-live] { color: var(--text); border-color: color-mix(in srgb, var(--live) 45%, var(--line)); background: color-mix(in srgb, var(--live) 13%, var(--surface)); }
+.status-chip[data-live] .status-chip__dot { background: var(--live); }
+.status-chip[data-paused] { color: var(--text); border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); background: color-mix(in srgb, var(--warn) 14%, var(--surface)); }
+.status-chip[data-paused] .status-chip__dot { background: var(--warn); }
+.status-chip[data-error] { color: var(--text); border-color: color-mix(in srgb, var(--stop) 55%, var(--line)); background: color-mix(in srgb, var(--stop) 14%, var(--surface)); }
+.status-chip[data-error] .status-chip__dot { background: var(--stop); }
+
+/* ====================== "..." menu ====================== */
+.more-menu { position: relative; }
+.more-menu__list {
+  position: absolute; z-index: 30; top: calc(100% + 6px); inset-inline-end: 0; min-width: 214px; max-width: 280px;
+  padding: var(--sp-1); border: 1px solid var(--line); border-radius: var(--r-ctl);
+  background: var(--surface); color: var(--text); box-shadow: 0 14px 40px rgb(0 0 0 / 38%);
+}
+.more-menu__group { padding: 8px 10px 4px; font-size: var(--fs-2xs); font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+.more-menu__item {
+  display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 9px 10px;
+  border: 0; border-radius: 9px; background: transparent; color: var(--text); text-align: start; text-decoration: none;
+  font: inherit; font-size: var(--fs-sm); cursor: pointer;
+}
+.more-menu__item svg { flex: none; font-size: 16px; color: var(--text-dim); }
+.more-menu__item:hover, .more-menu__item:focus-visible { background: var(--surface-2); }
+.more-menu__item[aria-checked='true'] { color: var(--accent-text); }
+.more-menu__item[aria-checked='true'] svg { color: var(--accent-text); }
+
+/* ====================== Dock ====================== */
+.app > .tabbar.dock {
+  position: relative; z-index: 4; flex: none; display: flex; align-items: center; gap: 2px;
+  box-sizing: border-box; height: var(--dock-h); margin: 0 var(--sp-3) var(--dock-gap); padding: 0 var(--sp-2);
+  border: 1px solid var(--line); border-radius: 22px; background: transparent; box-shadow: none; backdrop-filter: none;
+}
+.app[data-bottom-bar-background='true'] > .tabbar.dock { background: var(--surface); box-shadow: 0 6px 20px rgb(0 0 0 / 22%); }
+.tabbar .tab {
+  position: relative; flex: 1 1 0; min-width: 0; min-height: 50px; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 2px;
+  border: 1px solid transparent; border-radius: 16px; background: transparent; backdrop-filter: none; box-shadow: none;
+  color: var(--text-dim); font-size: var(--fs-2xs); font-weight: 600; line-height: 1.1; cursor: pointer;
+}
+.tabbar .tab-icon { font-size: 20px; line-height: 1; transform: none; }
+.tabbar .tab:hover { color: var(--text); }
+.tabbar .tab.active {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent-2) 20%, transparent));
+}
+.tabbar .tab.active .tab-icon { transform: none; color: var(--accent-text); }
+.dock__centre { flex: none; width: 78px; display: grid; place-items: center; }
+
+/* ====================== Run button ====================== */
+.run-wrap { position: relative; display: grid; place-items: center; width: 56px; height: 56px; }
+.run-btn {
+  position: relative; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; margin: 0;
+  border: 0; border-radius: 18px; background: var(--grad-btn); color: #fff; cursor: pointer;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 38%, transparent);
+}
+.run-btn__glyph { display: grid; place-items: center; font-size: 24px; line-height: 1; }
+.run-btn__glyph svg { fill: currentColor; stroke: currentColor; }
+.run-btn:hover { filter: brightness(1.08); }
+.run-btn[data-mode='running'], .run-btn[data-mode='pausing'] { background: var(--stop); box-shadow: 0 8px 22px color-mix(in srgb, var(--stop) 40%, transparent); }
+.run-btn[data-mode='paused'], .run-btn[data-mode='resuming'] { background: var(--warn); color: #1a1205; box-shadow: 0 8px 22px color-mix(in srgb, var(--warn) 34%, transparent); }
+.run-btn__ring { position: absolute; inset: -4px; width: 64px; height: 64px; overflow: visible; pointer-events: none; }
+.run-btn__ring rect { fill: none; stroke-width: 3; }
+.run-btn__track { stroke: color-mix(in srgb, var(--text) 24%, transparent); }
+.run-btn__bar { stroke: var(--live); stroke-linecap: round; stroke-dasharray: 1; }
+.run-btn[data-mode='paused'] .run-btn__bar, .run-btn[data-mode='resuming'] .run-btn__bar { stroke: var(--warn); }
+.run-btn__badge {
+  position: absolute; top: -8px; inset-inline-end: -14px; padding: 2px 6px; border-radius: var(--r-full);
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  font-size: 9.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none;
+}
+
+/* ====================== Pause popover ====================== */
+.pause-pop {
+  position: absolute; z-index: 20; bottom: calc(100% + 12px); left: 50%; transform: translate(-50%, 0);
+  display: flex; gap: var(--sp-1); align-items: center; padding: 3px; white-space: nowrap;
+  border: 1px solid var(--line); border-radius: var(--r-full); background: var(--surface-2); color: var(--text);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 36%);
+}
+/* Bridge: the pointer crosses the 12px gap (and the ring) without leaving the wrapper. */
+.pause-pop::before { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 16px; }
+/* Notch pointing at the button. */
+.pause-pop::after {
+  content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; box-sizing: border-box;
+  transform: translateX(-50%) rotate(45deg); background: var(--surface-2); border: solid var(--line); border-width: 0 1px 1px 0;
+}
+.pause-pop[data-open='false'] { opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, 6px); }
+.pause-pop__btn {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; margin: 0;
+  border: 0; border-radius: var(--r-full); background: transparent; color: inherit; font: inherit; font-size: var(--fs-sm); font-weight: 650; cursor: pointer;
+}
+/* 44px hit area around the 34px pill button. */
+.pause-pop__btn::before { content: ''; position: absolute; inset: -5px 0; }
+.pause-pop__btn svg { font-size: 15px; }
+.pause-pop__btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.pause-pop__btn:disabled { opacity: 0.6; cursor: progress; }
+.pause-pop__btn--stop { color: var(--text); }
+.pause-pop__btn--stop svg { color: var(--stop); }
+.pause-pop[data-state='paused'] .pause-pop__btn:not(.pause-pop__btn--stop) svg { color: var(--warn); }
+
+/* Low power / reduced transparency: bars go solid, nothing blurred. */
+.app[data-low-power='true'] > .tabbar.dock, .app[data-low-power='true'] > .topbar { backdrop-filter: none; }
