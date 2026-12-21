@@ -1,5 +1,6 @@
 import { KEYS } from '../../shared/storage.ts'
 import type { CouponsRow, RedeemRead, StockNews } from '../../shared/storage.ts'
+import type { RedeemCatalogDoc } from '../../background/pure/redeem-catalog.ts'
 import { useStorageValue } from './useStorageValue.ts'
 
 // The redeem watch's reads, as one hook for the Redeem view and the banners:
@@ -22,4 +23,9 @@ export function useRestockNews(): StockNews | null {
 
 export function useSoldOutNews(): StockNews | null {
   return useStorageValue<StockNews | null>('local', KEYS.redeemSoldOutNews, null).value
+}
+
+// The whole-catalog read plus the cached item details (redeemCatalog).
+export function useRedeemCatalog(): RedeemCatalogDoc | null {
+  return useStorageValue<RedeemCatalogDoc | null>('local', KEYS.redeemCatalog, null).value
 }
