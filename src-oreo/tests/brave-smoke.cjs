@@ -73,18 +73,18 @@ const { browserOptions, browserName, routeExtensionTabs } = require('./browser-f
         batch: { runId: 999, remaining: 1, tabId, attemptId: 1, attemptStartedAt: Date.now(), nextRunAt: Date.now() + 120000 } } });
     }, searchTab.id);
     const raw = stripTypeScriptTypes(readFileSync(path.resolve(__dirname, '../src/background/injections/typed-search.ts'), 'utf8')).replace(/^export /gm, '');
-    const typed = runInNewContext(raw + '; performHumanTypedSearchOnBing');
-    const injection = worker.evaluate(`(async () => {
-      const typed = ${typed.toString()};
-      return chrome.scripting.executeScript({target:{tabId:${searchTab.id}},func:typed,args:['cancel this search',{runId:999,attemptId:1,stopEpoch:9,expiresAt:Date.now()+60000}]});
+    const piece = runInNewContext(raw + '; typeSearchPiece');
+    const lease = { runId: 999, attemptId: 1, stopEpoch: 9, expiresAt: Date.now() + 60000 };
+    const run = op => worker.evaluate(`(async () => {
+      const piece = ${piece.toString()};
+      return chrome.scripting.executeScript({target:{tabId:${searchTab.id}},func:piece,args:[${JSON.stringify(op)},'cancel',${JSON.stringify(lease)}]});
     })()`);
-    const typing = await Promise.race([
-      page.waitForFunction(() => document.querySelector('#sb_form_q').value.length > 0).then(() => ({ started: true })),
-      injection.then(reply => ({ reply })),
-    ]);
-    assert.equal(typing.started, true, 'typing must start before Stop: ' + JSON.stringify(typing));
+    // Oreo/Gingerbread 6.12: the page does one instant action per call (open, type a piece, submit).
+    assert.equal((await run('open'))[0].result.ok, true, 'open');
+    assert.equal((await run('type'))[0].result.ok, true, 'type a piece');
+    await page.waitForFunction(() => document.querySelector('#sb_form_q').value.length > 0);
     await control.evaluate(() => chrome.runtime.sendMessage({ type: 'STOP_BATCH' }));
-    const reply = await injection;
+    const reply = await run('submit');
     assert.equal(reply[0].result.ok, false);
     assert.equal(submitted.length, 2, 'Stop must prevent the third submission');
     console.log(JSON.stringify({ passed: true, version, browser: browserName(), submissions: 2,

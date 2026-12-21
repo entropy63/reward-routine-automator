@@ -527,7 +527,7 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await finish.locator('.dash-gear').waitFor();
     await finish.locator('.dash-panel').first().waitFor();
     await checkBlur(finish.locator('.dash-panel'),8,'Dashboard widget');
-    await checkBlur(finish.locator('.dash-edit-bar'),8,'Dashboard controls');
+    await checkBlur(finish.locator('.dash-edit-bar'),0,'Dashboard controls (flat in Oreo)');
     assert.equal(await finish.locator('html').evaluate(element=>getComputedStyle(element).scrollbarWidth),'none','Dashboard scrollbar chrome is hidden');
     assert.equal(await finish.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Settings');
     await checkRewardsLink(finish);
