@@ -188,7 +188,9 @@ export function App() {
             <Run key="run" settings={settings} save={save} runState={runState} send={send} busy={busy} motionOn={motionOn} />
           ) : activeTab === 'today' ? (
             <Today key="today" settings={settings} stats={stats} history={history} motionOn={motionOn}
-              editing={widgetEditing} onEditingChange={setWidgetEditing} />
+              editing={widgetEditing} onEditingChange={setWidgetEditing}
+              onRefresh={shell.refreshStats} refreshing={shell.refreshing}
+              onOpenRedeem={visibleTabs.includes('redeem') ? () => { setWidgetEditing(false); setOverlay(null); setTab('redeem') } : undefined} />
           ) : activeTab === 'redeem' ? (
             <Redeem key="redeem" stats={stats} send={send} busy={busy} motionOn={motionOn} />
           ) : (

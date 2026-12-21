@@ -13,7 +13,8 @@ import { RewardsLink } from '../../popup/components/RewardsLink.tsx'
 import { useStats } from '../../popup/hooks/useStats.ts'
 import { formatNumber } from '../../popup/lib/format.ts'
 import { parsePoints } from '../../background/pure/history.ts'
-import { TopStatus, dashStatus } from './TopStatus.tsx'
+import { TopStatus } from './TopStatus.tsx'
+import { chipOf } from '../../popup/shell/run-ui.ts'
 import { NotificationCard } from '../../popup/components/NotificationCard.tsx'
 import { DashboardCtx } from './ctx.tsx'
 import type { DashboardWiring } from './ctx.tsx'
@@ -111,7 +112,7 @@ function DashboardPage() {
       {!finish && <Background style={settings.background} animate={animate} />}
       {commandError && !finish && <NotificationCard className="action-feedback action-feedback--dashboard" urgent onDismiss={clearError} dismissLabel="Dismiss action message">{commandError}</NotificationCard>}
       {!finish && (
-        <TopStatus state={dashStatus(runState)} points={availablePoints == null ? '—' : formatNumber(availablePoints)}>
+        <TopStatus state={chipOf(runState)} points={availablePoints == null ? '—' : formatNumber(availablePoints)}>
           <RewardsLink className="dash-rewards" />
         </TopStatus>
       )}

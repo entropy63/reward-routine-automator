@@ -56,22 +56,7 @@
 }
 .dash-points-chip__label { font-size: var(--fs-xs); color: var(--text-dim); }
 .dash-points-chip__value { font-size: var(--fs-md); font-weight: var(--fw-display); color: var(--text); }
-/* Status chip (scoped here so the bar reads right before/after WP2's own
- * chip sheet lands; same hooks: [data-live] [data-paused]). */
-.dash-topstatus .status-chip {
-  display: inline-flex; align-items: center; gap: 7px;
-  padding: 4px 12px 4px 10px; border-radius: var(--r-full);
-  border: 1px solid var(--line); background: var(--surface-2);
-  font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-dim);
-}
-.dash-topstatus .status-chip__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
-.dash-topstatus .status-chip[data-live] { color: var(--text); border-color: color-mix(in srgb, var(--live) 45%, var(--line)); }
-.dash-topstatus .status-chip[data-live] .status-chip__dot { background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 25%, transparent); }
-.dash-topstatus .status-chip[data-paused] .status-chip__dot { background: var(--warn); box-shadow: none; }
-@keyframes dash-halo { 50% { opacity: 0.45; } }
-[data-motion='on'] .dash-topstatus .status-chip[data-live] .status-chip__dot { animation: dash-halo 1.6s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .dash-topstatus .status-chip__dot { animation: none !important; } }
-[data-low-power] .dash-topstatus .status-chip__dot { animation: none !important; }
+/* The status chip is the popup's own (96-oreo-shell.css); no overrides here. */
 /* The Rewards link now rides inside the bar (it was a fixed corner icon). */
 .dash-topstatus .dash-rewards { position: static; margin-left: var(--sp-1); }
 /* Edit bar + gear: re-seated in the bar's vertical centre, bar-solid so they
@@ -117,24 +102,6 @@
 .dash-points-chip__value, .dash-panel .delta--up { font-variant-numeric: tabular-nums; }
 /* Chart max/zero labels: readable size, text token (was 9px faint). */
 .chart-label { font-size: 11px; color: var(--text-dim); background: color-mix(in srgb, var(--surface) 80%, transparent); }
-
-/* ---------- streaks: one row per streak ---------- */
-.dash-streaks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); align-content: center; flex: 1; }
-.dash-panel.dash-streaks--compact .dash-streaks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-4); }
-.dash-streak { min-width: 0; display: grid; gap: 5px; }
-.dash-streak__head { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-sm); }
-.dash-streak__name { font-weight: var(--fw-strong); color: var(--text); }
-.dash-streak__day { color: var(--text-dim); font-variant-numeric: tabular-nums; font-weight: var(--fw-strong); }
-.dash-streak__cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.dash-streak__cell { height: 10px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); box-sizing: border-box; }
-.dash-streak__cell[data-state='done'] { background: var(--grad); border-color: transparent; }
-.dash-streak__cell[data-state='today'] { border: 1.5px solid var(--warn); background: color-mix(in srgb, var(--warn) 18%, var(--surface)); }
-.dash-streak__next { font-size: var(--fs-xs); color: var(--text-dim); }
-.dash-streak:not([data-active]) { opacity: 0.6; }
-@keyframes dash-cell-in { from { transform: scaleX(0); } }
-[data-motion='on'] .dash-streak__cell[data-state='done'] { transform-origin: left; animation: dash-cell-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
-@media (prefers-reduced-motion: reduce) { .dash-streak__cell { animation: none !important; } }
-[data-low-power] .dash-streak__cell { animation: none !important; }
 
 /* ---------- focus (global ring comes from tokens; make sure tiles show it) */
 .dash-panel :is(button, a, select, input, [tabindex]):focus-visible,

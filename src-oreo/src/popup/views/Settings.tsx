@@ -507,12 +507,12 @@ export function Settings({
       </Card>
 
       <Card title="Developer">
-        {/* The dev gate (mirrors the other builds): while on, two extra
+        {/* The dev gate (mirrors the other builds): while on, extra
          * topbar buttons appear — the finish-screen opener (the dashboard
          * overlay the routine opens at its end) and the once-per-day reset —
          * so layout, wording and motion can be checked without running a
          * whole routine. */}
-        <Row label="Developer options" hint="Extra buttons in the topbar">
+        <Row label="Developer options" hint="Extra tools in the … menu">
           <Switch checked={settings.developerOptionsEnabled} onChange={(v) => toggle('developerOptionsEnabled', v)} label="Developer options" />
         </Row>
         <Row label="Experimental features" hint="Adds the Coupons button to the Run tab">
@@ -529,7 +529,7 @@ export function Settings({
         </Row>}
       </Card>
       <Card title="Keyboard shortcuts">
-        <Row label="Enable shortcuts" hint="Alt+Shift+R runs, Alt+Shift+X stops. Change keys at chrome://extensions/shortcuts.">
+        <Row label="Enable shortcuts" hint="Alt+Shift+R runs, Alt+Shift+X stops, Alt+Shift+P pauses or resumes. Change keys at chrome://extensions/shortcuts.">
           <Switch checked={settings.shortcutsEnabled} onChange={(v) => toggle('shortcutsEnabled', v)} label="Enable keyboard shortcuts" />
         </Row>
       </Card>
