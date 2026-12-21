@@ -8,6 +8,7 @@ import { Card } from '../components/Card.tsx'
 import { ActionButton } from '../components/ActionButton.tsx'
 import { useLastRedeem, useRedeemCatalog } from '../hooks/useRedeem.ts'
 import { RedeemBrowser } from '../components/RedeemBrowser.tsx'
+import { EmptyState } from '../components/EmptyState.tsx'
 import { skuFromHref } from '../../background/pure/redeem-catalog.ts'
 import { useCountUp } from '../lib/useCountUp.ts'
 import { formatNumber } from '../lib/format.ts'
@@ -125,7 +126,13 @@ export function Redeem({
 
   return (
     <motion.div className="view" variants={viewVariants} initial="initial" animate="enter" exit="exit">
-      <Card title="Overwatch coins">
+      <Card title="Browse the catalog">
+        <RedeemBrowser stats={stats} send={send} busy={busy} />
+      </Card>
+      {(variants.length > 0 || lastRedeem) && (
+      <Card className="oreo-fold-card">
+        <details className="oreo-fold">
+          <summary className="oreo-fold-summary">Overwatch coins</summary>
         {variants.length ? (
           <ul className="variant-list">
             {variants.map((variant) => {
@@ -139,7 +146,7 @@ export function Redeem({
                     disabled={variant.available === false}
                     onClick={() => setChosenLabel(variant.label)}
                   >
-                    <span className="variant-label">{variant.label}</span>
+                    <span className="variant-label" dir="auto">{variant.label}</span>
                     <span className="variant-points">
                       {vpts != null ? `${formatNumber(vpts)} pts` : '—'}
                     </span>
@@ -150,7 +157,7 @@ export function Redeem({
             })}
           </ul>
         ) : (
-          <p className="muted small">No amounts yet — Refresh in Stats reads them.</p>
+          <EmptyState title="No amounts yet" hint="Press Refresh to read them from Rewards." />
         )}
 
         <div className="btn-row">
@@ -187,10 +194,9 @@ export function Redeem({
             This amount costs {formatNumber(priceShown)} pts.
           </p>
         )}
+        </details>
       </Card>
-      <Card title="Browse the catalog">
-        <RedeemBrowser stats={stats} send={send} busy={busy} />
-      </Card>
+      )}
     </motion.div>
   )
 }

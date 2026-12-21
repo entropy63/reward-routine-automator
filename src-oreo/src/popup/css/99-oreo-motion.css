@@ -51,4 +51,26 @@
     animation: none !important;
     transition: none !important;
   }
+/* ---------- WP4: list items, skeleton, empty states (views) ---------- */
+@keyframes oreo-item-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes oreo-skel-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+[data-motion='on'] :is(.rb-list > li, .rb-values > li, .variant-list > li, .log > li) {
+  animation: oreo-item-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+[data-motion='on'] :is(.rb-list, .rb-values, .variant-list, .log) > li:nth-child(2) { animation-delay: 24ms; }
+[data-motion='on'] :is(.rb-list, .rb-values, .variant-list, .log) > li:nth-child(3) { animation-delay: 48ms; }
+[data-motion='on'] :is(.rb-list, .rb-values, .variant-list, .log) > li:nth-child(4) { animation-delay: 72ms; }
+[data-motion='on'] :is(.rb-list, .rb-values, .variant-list, .log) > li:nth-child(5) { animation-delay: 96ms; }
+[data-motion='on'] :is(.rb-list, .rb-values, .variant-list, .log) > li:nth-child(6) { animation-delay: 120ms; }
+[data-motion='on'] :is(.rb-list, .rb-values, .variant-list, .log) > li:nth-child(7) { animation-delay: 144ms; }
+[data-motion='on'] :is(.rb-list, .rb-values, .variant-list, .log) > li:nth-child(8) { animation-delay: 168ms; }
+[data-motion='on'] :is(.rb-list, .rb-values, .variant-list, .log) > li:nth-child(n+9) { animation-delay: 192ms; }
+[data-motion='on'] .oreo-skel-row::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 8%, transparent), transparent);
+  animation: oreo-skel-sweep 1.4s ease-in-out infinite;
+}
+[data-motion='on'] .oreo-empty { animation: oreo-item-in 0.22s ease-out backwards; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.rb-list > li, .rb-values > li, .variant-list > li, .log > li, .oreo-empty, .oreo-skel-row::after) { animation: none !important; }
 }

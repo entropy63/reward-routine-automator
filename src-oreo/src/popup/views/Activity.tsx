@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { RunState } from '../../shared/storage.ts'
 import { liveStatus } from '../../shared/run-status.ts'
 import { viewVariants } from '../fx/motion-presets.ts'
+import { EmptyState } from '../components/EmptyState.tsx'
 import { Card } from '../components/Card.tsx'
 import { LogLine } from '../components/LogLine.tsx'
 import { useActivityLog } from '../hooks/useActivityLog.ts'
@@ -33,7 +34,7 @@ export function Activity({ runState }: { runState: RunState }) {
       await navigator.clipboard.writeText(lines.join('\n'))
       setCopyStatus('Activity copied.')
     } catch {
-      setCopyStatus('Could not copy. Select the activity text to copy it manually.')
+      setCopyStatus('Copy failed. Select the text and copy it by hand.')
     }
   }
 
@@ -57,7 +58,7 @@ export function Activity({ runState }: { runState: RunState }) {
         </div>
         <p className="activity-feedback muted small" role="status">{copyStatus}</p>
         {hasLogs ? (
-          !visible.length && !showQuery ? <p className="muted small">No failures in recent activity.</p> :
+          !visible.length && !showQuery ? <EmptyState title="No failures" hint="Everything recent went through." /> :
           <ul className="log">
             {showQuery && lastQuery && (
               <li className="log-row">
@@ -74,7 +75,7 @@ export function Activity({ runState }: { runState: RunState }) {
             {visible.map(({ label, row }) => <LogLine key={label} label={label} row={row} dot />)}
           </ul>
         ) : (
-          <p className="muted small">No activity yet — run a step or the routine to see it here.</p>
+          <EmptyState title="Nothing yet" hint="Run a step or the routine and it shows up here." />
         )}
       </Card>
       <Card title="Run history" action={<button className="activity-action" onClick={() => downloadDiagnostics().catch(() => setCopyStatus('Could not export diagnostics.'))}>Export diagnostics</button>}>

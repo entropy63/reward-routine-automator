@@ -9,6 +9,7 @@ import { useRedeemCatalog } from '../hooks/useRedeem.ts'
 import { useSettings } from '../hooks/useSettings.ts'
 import { formatNumber } from '../lib/format.ts'
 import { ActionButton } from './ActionButton.tsx'
+import { EmptyState, Skeleton } from './EmptyState.tsx'
 
 // The redeem browser: search the whole catalog, tap an item, see its values
 // with cost, stock and "can afford / needs N more". Each value has "Set as
@@ -51,7 +52,11 @@ export function RedeemBrowser({
   const [openHref, setOpenHref] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
   const [confirm, setConfirm] = useState<Confirm>(null)
-  const [note, setNote] = useState('')
+  // The note under the browser; `error` comes from the reply's `ok: false`,
+  // never from the wording.
+  const [noteState, setNoteState] = useState<{ text: string; error: boolean }>({ text: '', error: false })
+  const note = noteState.text
+  const setNote = (text: string, error = false) => setNoteState({ text, error })
 
   const open: CatalogItem | null = items.find((i) => i.href === openHref) || null
   const detail = open ? catalog?.details[open.sku || open.href] : undefined
@@ -62,7 +67,7 @@ export function RedeemBrowser({
     setNote(refresh ? 'Reading the values again…' : '')
     send({ type: 'READ_REDEEM_ITEM', href: item.href, refresh }).then((r) => {
       setReading(false)
-      setNote(r.ok ? (r.error as string) || '' : (r.error as string) || 'The item could not be read.')
+      setNote(r.ok ? (r.error as string) || '' : (r.error as string) || 'The item could not be read.', !r.ok)
     })
   }
 
@@ -88,7 +93,7 @@ export function RedeemBrowser({
     setConfirm(null)
     setNote('Setting the goal…')
     send({ type: 'SET_REDEEM_GOAL', title: detail?.title || open.title, label: row.label, pts: row.points ?? 0, href: row.href, pushBing })
-      .then((r) => setNote(r.ok ? (r.note as string) || 'Goal set.' : (r.error as string) || 'The goal could not be set.'))
+      .then((r) => setNote(r.ok ? (r.note as string) || 'Goal set.' : (r.error as string) || 'The goal could not be set.', !r.ok))
   }
 
   const redeem = (row: Row) => {
@@ -107,7 +112,7 @@ export function RedeemBrowser({
               <button type="button" className="rb-back" onClick={() => { setOpenHref(null); setConfirm(null); setNote('') }}>← All items</button>
               <ActionButton busy={reading} disabled={reading} onClick={() => readValues(open, true)}>Refresh values</ActionButton>
             </div>
-            <h3 className="rb-title">{detail?.title || open.title}</h3>
+            <h3 className="rb-title" dir="auto">{detail?.title || open.title}</h3>
             <ul className="rb-values">
               {rows.map((row) => {
                 const verdict = affordVerdict(balance, row.points, row.available)
@@ -115,7 +120,7 @@ export function RedeemBrowser({
                 return (
                   <li key={row.label || row.href} className={`rb-value rb-value--${verdict.state}`}>
                     <div className="rb-value-main">
-                      <span className="rb-value-label">{row.label || 'Standard'}</span>
+                      <span className="rb-value-label" dir="auto">{row.label || 'Standard'}</span>
                       <span className="rb-value-cost">{row.points != null ? `${formatNumber(row.points)} pts` : '—'}</span>
                       <span className={`rb-chip rb-chip--${verdict.state}`}>{verdictText(verdict.state, verdict.needs)}</span>
                     </div>
@@ -158,7 +163,7 @@ export function RedeemBrowser({
                 )
               })}
             </ul>
-            {reading && <p className="muted small">Reading the values from the page…</p>}
+            {reading && <><Skeleton rows={2} /><p className="muted small" role="status">Reading the values from the page…</p></>}
           </motion.div>
         ) : (
           <motion.div key="list" className="rb-pane" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.18 }}>
@@ -174,15 +179,15 @@ export function RedeemBrowser({
               <ActionButton
                 busy={refreshing}
                 disabled={refreshing}
-                onClick={() => { setNote('Reading every redeem section…'); send({ type: 'REFRESH_REDEEM_CATALOG' }).then((r) => setNote(r.ok ? '' : (r.error as string) || '')) }}
+                onClick={() => { setNote('Reading every redeem section…'); send({ type: 'REFRESH_REDEEM_CATALOG' }).then((r) => setNote(r.ok ? '' : (r.error as string) || 'The catalog could not be read.', !r.ok)) }}
               >
                 Refresh
               </ActionButton>
             </div>
             {items.length === 0 ? (
-              <p className="muted small">No catalog read yet — Refresh reads every redeem section.</p>
+              <EmptyState title="No catalog yet" hint="Refresh reads every Redeem section once." />
             ) : shown.length === 0 ? (
-              <p className="muted small">Nothing matches “{query}”.</p>
+              <EmptyState title={`Nothing matches “${query}”`} hint="Try a shorter word." action={<button type="button" className="rb-back" onClick={() => setQuery('')}>Clear search</button>} />
             ) : (
               <ul className="rb-list">
                 {shown.map((item) => {
@@ -190,7 +195,7 @@ export function RedeemBrowser({
                   return (
                     <li key={item.sku || item.href}>
                       <button type="button" className={`rb-row rb-row--${verdict.state}`} onClick={() => { setOpenHref(item.href); setNote('') }}>
-                        <span className="rb-row-title">{item.title}</span>
+                        <span className="rb-row-title" dir="auto">{item.title}</span>
                         <span className="rb-row-tag">{CATEGORY_LABEL[item.category] || item.category}</span>
                         <span className="rb-row-pts">{item.points != null ? `${formatNumber(item.points)} pts` : '—'}</span>
                         <span className={`rb-chip rb-chip--${verdict.state}`}>{verdictText(verdict.state, verdict.needs)}</span>
@@ -203,7 +208,7 @@ export function RedeemBrowser({
           </motion.div>
         )}
       </AnimatePresence>
-      {note && <p className="muted small rb-note">{note}</p>}
+      {note && <p className={`muted small rb-note${noteState.error ? ' rb-note--error' : ''}`} role="status" dir="auto">{note}</p>}
     </div>
   )
 }

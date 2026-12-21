@@ -31,7 +31,11 @@ export function Run({
   const mode: 'auto' | 'manual' = settings.rightSizeSearchBatch ? 'auto' : 'manual'
 
   return (
-    <motion.div className="view" variants={viewVariants} initial="initial" animate="enter" exit="exit">
+    <motion.div className="view view--run-options" variants={viewVariants} initial="initial" animate="enter" exit="exit">
+      <header className="view-head">
+        <h1 className="view-title">Run options</h1>
+        <p className="view-sub muted">Batch size, delays and one-step buttons.</p>
+      </header>
       <Card className="run-hero">
         <ActionButton kind="primary" onClick={() => send({ type: 'RUN_FULL_ROUTINE' })} busy={busy === 'RUN_FULL_ROUTINE'}>
           Run the routine
