@@ -26,7 +26,8 @@ folder, the name and the version line up:
 | 2 | Reward Routine Automator — Donut | 3.2.1 | `src-donut/` | plain JS, ESM |
 | 3 | Reward Routine Automator — Eclair | 4.1.1 | `src-eclair/` | plain JS, ESM |
 | 4 | Reward Routine Automator — Froyo | 5.1.1 | `src-froyo/` | plain JS, ESM |
-| 5 | Reward Routine Automator — Gingerbread | 6.11.0 | `src-gingerbread/` | React + TypeScript + Vite |
+| 5 | Reward Routine Automator — Gingerbread | 6.12.0 | `src-gingerbread/` | React + TypeScript + Vite |
+| 6 | Reward Routine Automator — Oreo | 8.0.0 | `src-oreo/` | React + TypeScript + Vite |
 
 ## Features
 
@@ -238,6 +239,26 @@ npm run verify:browser
 ```
 
 Browser fixtures use a fresh temporary profile and offline pages. They use installed Brave when available; set `BRAVE_EXECUTABLE` to choose it explicitly or `GINGERBREAD_BROWSER=chromium` to use Playwright Chromium. No existing browser profile is opened. Windows CI includes updater rollback tests; Linux CI runs the built extension in Chromium.
+
+### Oreo (build 6)
+
+Oreo is the Gingerbread engine under a new navy, violet-and-cyan "dashboard"
+look. It is its **own extension** (own folder, own extension id, own zip), so it
+can sit in the toolbar beside Gingerbread.
+
+```sh
+npm --prefix src-oreo ci
+npm --prefix src-oreo run verify      # typecheck + tests + build
+npm --prefix src-oreo run zip         # "Reward Routine Automator — Oreo V8.0.0.zip" one folder up
+```
+
+Load `src-oreo/dist` unpacked (or unzip the release zip). To bring your data over,
+use **Export backup** in Gingerbread and **Restore** in Oreo; Oreo reads
+Gingerbread backups. Turn Gingerbread's automation off (startup, scheduled,
+prowl) so two builds do not run the routine twice. Chrome gives each keyboard
+shortcut to one extension: set Oreo's at `chrome://extensions/shortcuts`.
+Browser fixtures: `OREO_BROWSER=chromium` (or `BRAVE_EXECUTABLE`). Oreo updates with
+`updater\Update Oreo.cmd` inside its zip; it only ever installs zips named for Oreo.
 
 ### Either way
 

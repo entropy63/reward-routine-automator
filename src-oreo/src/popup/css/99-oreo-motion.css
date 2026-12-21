@@ -1,0 +1,6 @@
+/* Motion for the Oreo components. SHARED: each WP appends its own clearly
+ * commented block (WP2: run-button ring, chip cross-fade, halo pulse, popover
+ * fade; WP3: bars scaleY, ring/gauge dashoffset, tile enter). Rules from
+ * 95-motion.css still apply: only transform/opacity, scoped under
+ * [data-motion='on'], and include every new animation in the reduced-motion /
+ * low-power resets at the bottom of THIS file. */

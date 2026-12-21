@@ -1,0 +1,7 @@
+/* WP2 (shell) owns this file: top bar, status chip, dock, Run button, pause
+ * popover. Loaded AFTER the legacy sheets, so rules here win ties; delete the
+ * legacy rules in 10-shell / 40-dock / 70-chrome only when the new components
+ * are wired in. Hooks: .topbar--oreo .status-chip(__dot,__text)[data-live]
+ * [data-paused] .dock .dock__centre .run-btn[data-mode](__badge)
+ * .pause-pop(__btn)[data-state]. Tokens: --bar-h --dock-h --dock-gap --grad-btn
+ * --live --stop --focus. Motion goes in 99-oreo-motion.css, not here. */

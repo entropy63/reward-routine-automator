@@ -21,6 +21,7 @@ import '../../theme/backgrounds.css'
 // 440px frame, is a class this page never renders).
 import '../../popup/popup.css'
 import './dashboard.css'
+import './dashboard-oreo.css'
 
 // The full-screen dashboard (user request, 2026-09-08): everything the
 // extension knows, at full size. Same hooks and pure modules as the popup
