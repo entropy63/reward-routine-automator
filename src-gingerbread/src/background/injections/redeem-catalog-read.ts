@@ -22,13 +22,16 @@ export function readCatalogCards(timeoutMs) {
     const deadline = Date.now() + Math.max(2000, Number(timeoutMs) || 15000);
     const textOf = el => (el.textContent || "").replace(/\s+/g, " ").trim();
     const OUT = /out of stock|sold out|غير متوفر|نفد/i;
-    const HAS_PTS = /(pts?|points?|نقطة|نقاط)\b/i;
+    // No \b after the unit: textContent glues "pts" to a following "3,433 to go".
+    const HAS_PTS = /(pts?|points?|نقطة|نقاط)(?![a-z])/i;
 
     function collect() {
       const cards = [];
       const seen = new Set();
       for (const a of Array.from(document.querySelectorAll('a[href*="/redeem/"]'))) {
-        const text = textOf(a);
+        // innerText keeps the line breaks between the card's parts; textContent
+        // is the fallback (a detached/hidden node has no innerText layout).
+        const text = (a.innerText ? String(a.innerText) : a.textContent || "").replace(/\s+/g, " ").trim();
         if (!text || !HAS_PTS.test(text)) continue;
         const href = a.getAttribute("href") || "";
         const key = href + "|" + text;

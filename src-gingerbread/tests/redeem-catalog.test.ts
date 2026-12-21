@@ -136,3 +136,23 @@ test('goalPatch trims long titles to the settings limit', () => {
   assert.equal(p.goalRedeemTitle.length, 100)
   assert.equal(p.goalMode, 'redeem')
 })
+
+// 6.12.0 live bug: Roblox, Amazon.sa and Carrefour (the cards with a "N to go"
+// line) never reached the catalog, so the multi-value items could not be
+// opened. An anchor's textContent glues the pieces ("13,400pts3,433 to go"),
+// and the unit match used \b, which finds no boundary between "s" and "3".
+test('cards with a "to go" line parse from glued textContent and from spaced innerText', () => {
+  for (const text of ['Amazon.sa Gift Card18,660pts8,693 to go', 'Amazon.sa Gift Card 18,660 pts 8,693 to go']) {
+    const item = buildItem({ text, href: '/redeem/sku/000899109000', category: 'shop', disabled: false })
+    assert.ok(item, text)
+    assert.equal(item!.title, 'Amazon.sa Gift Card')
+    assert.equal(item!.points, 18660)
+    assert.equal(item!.toGo, 8693)
+  }
+  assert.equal(buildItem({ text: 'Your goalOverwatch Digital Code—1000 Coins33 to goManage rewards', href: '/redeem/sku/000499109005?', category: 'shop', disabled: false }), null)
+})
+
+test('goal text still parses when the next element is glued after "to go"', () => {
+  const g = parseGoalText('Your goalOverwatch Digital Code—1000 Coins33 to goManage rewards')
+  assert.deepEqual(g, { title: 'Overwatch Digital Code—1000 Coins', toGo: 33 })
+})

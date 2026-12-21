@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createContext, runInContext } from 'node:vm'
-import { pressRedeemNow, pressBingGoalButton, readSkuValues } from '../src/background/injections/redeem-catalog-read.ts'
+import { pressRedeemNow, pressBingGoalButton, readSkuValues, readCatalogCards } from '../src/background/injections/redeem-catalog-read.ts'
 
 // A tiny fake page: elements are plain objects; selectors are matched by a
 // per-test dispatcher. Enough to prove WHAT gets clicked, never a real page.
@@ -84,4 +84,18 @@ test('readSkuValues waits for a late-mounting picker and reads every value', asy
   assert.deepEqual(Array.from(result.values, (v) => v.points), [18660, 37325, 74650])
   assert.deepEqual(Array.from(result.values, (v) => v.href), labels.map((l) => '/redeem/sku/' + skus[l]))
   assert.deepEqual(Array.from(result.values, (v) => v.label), labels)
+})
+
+// Same live bug, page side: the reader's own "has a points unit" filter also
+// used \b, so glued textContent dropped the "to go" cards before they were parsed.
+test('readCatalogCards keeps cards whose textContent is glued (uses innerText when present)', async () => {
+  const glued = [['Roblox Digital Card13,400pts3,433 to go', 'Roblox Digital Card 13,400 pts 3,433 to go', '/redeem/sku/000499109011'], ['League of Legends Gift Card6,500pts', 'League of Legends Gift Card 6,500 pts', '/redeem/sku/000499109001']]
+  const mk = (glue: string, spaced: string | undefined, href: string) => ({ textContent: glue, innerText: spaced, getAttribute: (n: string) => (n === 'href' ? href : null), hasAttribute: () => false })
+  for (const withInner of [true, false]) {
+    const anchors = glued.map(([g, s, h]) => mk(g, withInner ? s : undefined, h))
+    const document = { querySelectorAll: () => anchors, querySelector: () => null, body: { outerHTML: '' }, documentElement: { scrollHeight: 0 } }
+    const context = createContext({ document, console, setTimeout, Date, Promise, Array, Number, String, Math, Set, window: { scrollTo() {} } })
+    const result = await runInContext(`(${readCatalogCards.toString()})(...__args)`, Object.assign(context, { __args: [2500] })) as { cards: { text: string }[] }
+    assert.equal(result.cards.length, 2, `innerText present: ${withInner}`)
+  }
 })

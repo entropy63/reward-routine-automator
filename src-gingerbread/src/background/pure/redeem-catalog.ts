@@ -69,9 +69,12 @@ export function skuFromHref(href: unknown): string {
 
 // "<title> <pts> pts [<N> to go]". English and Arabic unit words. The title
 // is matched lazily so a number inside it ("50 SAR") is not mistaken for the
-// price: the price is the number directly before the pts unit.
+// price: the price is the number directly before the pts unit. The unit is
+// followed by (?![a-z]), not \\b: an anchor's textContent glues the pieces
+// together ("13,400pts3,433 to go"), and \\b finds no boundary between "s" and
+// "3" — which silently dropped every card that has a "to go" line (6.12.0).
 const NUM = '[\\d\\u0660-\\u0669\\u06f0-\\u06f9][\\d\\u0660-\\u0669\\u06f0-\\u06f9,.\\u066c\\u066b]*'
-const CARD_RE = new RegExp(`^(.*?)\\s*(${NUM})\\s*(?:pts?|points?|نقطة|نقاط)\\b\\s*(?:(${NUM})\\s*(?:to go|متبقي|المتبقية))?\\s*$`, 'i')
+const CARD_RE = new RegExp(`^(.*?)\\s*(${NUM})\\s*(?:pts?|points?|نقطة|نقاط)(?![a-z])\\s*(?:(${NUM})\\s*(?:to go|متبقي|المتبقية))?\\s*$`, 'i')
 export function parseCardText(raw: unknown): { title: string; points: number; toGo: number | null } | null {
   const text = String(raw || '').replace(/\s+/g, ' ').trim()
   const m = CARD_RE.exec(text)
@@ -173,7 +176,7 @@ export function parseGoalText(raw: unknown): { title: string; toGo: number | nul
   if (!m) return null
   let rest = m[1].trim()
   let toGo: number | null = null
-  const t = new RegExp(`\\s*(${NUM})\\s*to go\\b.*$`, 'i').exec(rest)
+  const t = new RegExp(`\\s*(${NUM})\\s*to go.*$`, 'i').exec(rest)
   if (t) { toGo = parsePtsText(t[1]); rest = rest.slice(0, t.index).trim() }
   return rest ? { title: rest, toGo } : null
 }
