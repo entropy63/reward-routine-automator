@@ -10,6 +10,10 @@ import { StorageGate } from '../../popup/components/StorageGate.tsx'
 import { ViewBoundary } from '../../popup/components/ViewBoundary.tsx'
 import { GearIcon } from '../../popup/components/icons.tsx'
 import { RewardsLink } from '../../popup/components/RewardsLink.tsx'
+import { useStats } from '../../popup/hooks/useStats.ts'
+import { formatNumber } from '../../popup/lib/format.ts'
+import { parsePoints } from '../../background/pure/history.ts'
+import { TopStatus, dashStatus } from './TopStatus.tsx'
 import { NotificationCard } from '../../popup/components/NotificationCard.tsx'
 import { DashboardCtx } from './ctx.tsx'
 import type { DashboardWiring } from './ctx.tsx'
@@ -53,6 +57,8 @@ function DashboardPage() {
   useTheme(settings)
   const animate = useMotionEnabled(settings.animationsEnabled && !settings.lowPowerMode)
   const runState = useRunState()
+  const stats = useStats()
+  const availablePoints = parsePoints(stats?.availablePoints)
   // The routine's finish screen (6.8.0): the worker opens the dashboard with
   // the summary in the query (?q=/?s=, ?dev for the Developer-Option preview).
   // Captured ONCE at mount — the state decides whether the overlay shows, so
@@ -104,7 +110,11 @@ function DashboardPage() {
     <div className="dash" data-low-power={settings.lowPowerMode || undefined} data-motion={animate ? 'on' : undefined}>
       {!finish && <Background style={settings.background} animate={animate} />}
       {commandError && !finish && <NotificationCard className="action-feedback action-feedback--dashboard" urgent onDismiss={clearError} dismissLabel="Dismiss action message">{commandError}</NotificationCard>}
-      {!finish && <RewardsLink className="dash-rewards" />}
+      {!finish && (
+        <TopStatus state={dashStatus(runState)} points={availablePoints == null ? '—' : formatNumber(availablePoints)}>
+          <RewardsLink className="dash-rewards" />
+        </TopStatus>
+      )}
 
       {/* The gear, pinned top-right over whatever content is showing — the
        * dashboard's own way into its settings surface. */}

@@ -1,5 +1,6 @@
 import './HistoryChart.css'
 import { useMemo } from 'react'
+import type { CSSProperties } from 'react'
 import type { HistoryEntry } from '../../shared/storage.ts'
 
 // The dashboard's points chart: one BAR per day, its height that day's
@@ -38,8 +39,13 @@ export function HistoryChart({
   const barW = Math.min(step * 0.72, 26)
   const yFor = (v: number): number => H - padBottom - (v / max) * plotH
 
+  // Text equivalent for the bars (a11y): total, best day, today's figure.
+  const total = values.reduce((a, b) => a + b, 0)
+  const summary = `${recent.length} days: ${total.toLocaleString('en-US')} points earned in total, best day ${max.toLocaleString('en-US')}, latest day ${values[values.length - 1].toLocaleString('en-US')}.`
+
   return (
     <div className="history-chart-wrap">
+      <span className="sr-only">{summary}</span>
       {/* The max label and the zero baseline label are HTML, not SVG text:
        * the SVG stretches to fill (preserveAspectRatio="none"), which would
        * render SVG glyphs ~2x wide. Fixed slots inside the strip — max at
@@ -51,8 +57,14 @@ export function HistoryChart({
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={`Points earned per day over the last ${recent.length} days — one bar per day`}
+        aria-label={`Points earned per day over the last ${recent.length} days — one bar per day. ${summary}`}
       >
+        <defs>
+          <linearGradient id="dash-bar-grad" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" style={{ stopColor: 'var(--accent)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--accent-2)' }} />
+          </linearGradient>
+        </defs>
         {/* The best day's gridline + the zero baseline. */}
         <line x1={padX} x2={W - padX} y1={yFor(max)} y2={yFor(max)} className="chart-grid" />
         <line x1={padX} x2={W - padX} y1={H - padBottom} y2={H - padBottom} className="chart-grid" />
@@ -70,6 +82,7 @@ export function HistoryChart({
               width={barW.toFixed(1)}
               height={Math.max(h, 1.5).toFixed(1)}
               className={isLast ? 'chart-bar chart-bar--last' : 'chart-bar'}
+              style={{ '--i': Math.min(i, 40) } as CSSProperties}
             />
           )
         })}

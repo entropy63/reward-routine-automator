@@ -1,3 +1,148 @@
 /* WP5 (dashboard) owns this file. Imported AFTER dashboard.css so rules here
- * win ties. Hooks: .dash-topstatus. Reuse the popup tokens (--r-tile, --grad,
- * --surface). */
+ * win ties. Oreo identity for the full-screen page: a solid docked top bar
+ * (logo, Oreo, status chip, points), solid tiles on the popup tokens, and the
+ * gradient ONLY for progress/active marks. Motion is transform/opacity only,
+ * scoped under [data-motion='on'] (the page root sets it from animations &&
+ * !lowPower && !prefers-reduced-motion). Glass blur still works: --tile-tint
+ * and --tile-blur come from apply.ts (solid at blur 0). */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- top bar ---------- */
+.dash-topstatus {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 4; /* under the edit bar + gear (5), over the board */
+  box-sizing: border-box;
+  height: var(--bar-h);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  /* Right padding reserves the floating edit bar + gear (their width varies). */
+  padding: 0 var(--sp-4);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.dash-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-display);
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.dash-brand__logo { border-radius: 8px; display: block; }
+.dash-topstatus__chip { display: inline-flex; }
+.dash-points-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-full);
+  background: var(--surface-2);
+  font-variant-numeric: tabular-nums;
+}
+.dash-points-chip__label { font-size: var(--fs-xs); color: var(--text-dim); }
+.dash-points-chip__value { font-size: var(--fs-md); font-weight: var(--fw-display); color: var(--text); }
+/* Status chip (scoped here so the bar reads right before/after WP2's own
+ * chip sheet lands; same hooks: [data-live] [data-paused]). */
+.dash-topstatus .status-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 12px 4px 10px; border-radius: var(--r-full);
+  border: 1px solid var(--line); background: var(--surface-2);
+  font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-dim);
+}
+.dash-topstatus .status-chip__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+.dash-topstatus .status-chip[data-live] { color: var(--text); border-color: color-mix(in srgb, var(--live) 45%, var(--line)); }
+.dash-topstatus .status-chip[data-live] .status-chip__dot { background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 25%, transparent); }
+.dash-topstatus .status-chip[data-paused] .status-chip__dot { background: var(--warn); box-shadow: none; }
+@keyframes dash-halo { 50% { opacity: 0.45; } }
+[data-motion='on'] .dash-topstatus .status-chip[data-live] .status-chip__dot { animation: dash-halo 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .dash-topstatus .status-chip__dot { animation: none !important; } }
+[data-low-power] .dash-topstatus .status-chip__dot { animation: none !important; }
+/* The Rewards link now rides inside the bar (it was a fixed corner icon). */
+.dash-topstatus .dash-rewards { position: static; margin-left: var(--sp-1); }
+/* Edit bar + gear: re-seated in the bar's vertical centre, bar-solid so they
+ * read as part of it; the edit bar's own glass chrome is dropped. */
+.dash-gear { top: calc((var(--bar-h) - 34px) / 2); right: var(--sp-4); }
+.dash-edit-bar {
+  top: calc((var(--bar-h) - 34px) / 2);
+  right: 62px;
+  padding: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  max-width: calc(100vw - 420px);
+  flex-wrap: nowrap;
+}
+.dash-board { padding-top: calc(var(--bar-h) + var(--sp-4)); }
+@media (max-width: 600px) { .dash-board--editing { padding-top: calc(var(--bar-h) + 60px); } }
+.dash-layout-error { top: calc(var(--bar-h) + var(--sp-2)); }
+
+/* ---------- tiles ---------- */
+.dash-panel {
+  border-radius: var(--r-tile);
+  border: 1px solid var(--line);
+  /* Solid by default (tile-tint = --surface at blur 0); no glass highlight. */
+  box-shadow: 0 1px 2px rgb(0 0 0 / 14%);
+}
+.dash-panel-title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-strong);
+  color: var(--text-dim);
+}
+.dash-panel--editing { outline-color: color-mix(in srgb, var(--accent-text) 70%, transparent); }
+.dash-tile { border-radius: var(--r-ctl); }
+.dash-hero-value { font-weight: var(--fw-display); letter-spacing: -0.02em; }
+/* Gradient = progress only: the latest-day bar and the primary action. */
+.chart-bar { fill: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
+.chart-bar--last { fill: url(#dash-bar-grad); }
+.dash-panel .btn--primary { background: var(--grad-btn); border-color: transparent; color: var(--accent-ink); }
+.dash-points-chip__value, .dash-panel .delta--up { font-variant-numeric: tabular-nums; }
+/* Chart max/zero labels: readable size, text token (was 9px faint). */
+.chart-label { font-size: 11px; color: var(--text-dim); background: color-mix(in srgb, var(--surface) 80%, transparent); }
+
+/* ---------- focus (global ring comes from tokens; make sure tiles show it) */
+.dash-panel :is(button, a, select, input, [tabindex]):focus-visible,
+.dash-topstatus :is(a, button):focus-visible,
+.dash-gear:focus-visible,
+.dash-edit-bar :is(button, select):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---------- motion (consistent with the popup) ---------- */
+@keyframes dash-tile-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes dash-bar-up { from { transform: scaleY(0); } }
+@keyframes dash-chip-in { from { opacity: 0; } }
+[data-motion='on'] .react-grid-item > .dash-panel {
+  animation: dash-tile-in 240ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+[data-motion='on'] .react-grid-item:nth-child(2) > .dash-panel { animation-delay: 40ms; }
+[data-motion='on'] .react-grid-item:nth-child(3) > .dash-panel { animation-delay: 80ms; }
+[data-motion='on'] .react-grid-item:nth-child(4) > .dash-panel { animation-delay: 120ms; }
+[data-motion='on'] .react-grid-item:nth-child(n+5) > .dash-panel { animation-delay: 160ms; }
+[data-motion='on'] .chart-bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: dash-bar-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 12ms);
+}
+[data-motion='on'] .dash-topstatus__chip { animation: dash-chip-in 200ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .react-grid-item > .dash-panel, .chart-bar, .dash-topstatus__chip { animation: none !important; }
+}
+[data-low-power] .react-grid-item > .dash-panel, [data-low-power] .chart-bar { animation: none !important; }
