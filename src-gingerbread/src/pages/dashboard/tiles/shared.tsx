@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 // The tiles' shared pieces (6.8.0 rewrite) — small helpers and sub-cards
 // that more than one tile uses (timeAgo, the membership tone, the sku/coin
 // catalog math) plus the StreakCard, a pure-presentation sub-card. Extracted
@@ -100,7 +101,7 @@ export function StreakCard({ label, value }: { label: string; value: string | nu
       {pct != null && (
         <div className="streak-progress">
           <div className="streak-progress-track">
-            <span className="streak-progress-fill" style={{ width: `${pct}%` }} />
+            <span className="streak-progress-fill" style={{ '--p': pct / 100 } as CSSProperties} />
           </div>
           <span className="streak-progress-text">
             {done}/{total} today

@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import type { CSSProperties } from 'react'
 import { formatNumber } from '../lib/format.ts'
 
 // The points goal bar: fill = balance/target, with the pair and an ETA below.
@@ -8,13 +8,13 @@ export function GoalBar({
   balance,
   target,
   daysRemaining,
-  animate,
   label,
 }: {
   balance: number | null
   target: number
   daysRemaining: number | null
-  animate: boolean
+  /** Kept for callers; motion is now gated by [data-motion] in CSS. */
+  animate?: boolean
   // The saved Redeem card's name, when the goal is a card rather than a number.
   label?: string
 }) {
@@ -25,12 +25,9 @@ export function GoalBar({
     <div className="goal">
       {label && <div className="goal-label" title={label}>{label}</div>}
       <div className="goal-track">
-        <motion.span
-          className="goal-fill"
-          initial={{ width: animate ? '0%' : `${pct * 100}%` }}
-          animate={{ width: `${pct * 100}%` }}
-          transition={{ duration: animate ? 0.8 : 0, ease: 'easeOut' }}
-        />
+        {/* Fill is a transform (scaleX from --p), not a width — see popup.css
+            ".goal-fill". Motion is gated by [data-motion] on the app root. */}
+        <span className="goal-fill" style={{ '--p': pct } as CSSProperties} />
       </div>
       <div className="goal-meta">
         <span className="goal-nums">
