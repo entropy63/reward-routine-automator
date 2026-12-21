@@ -22,6 +22,7 @@ export function planRoutineRecovery(
   round: number,
   previous: Record<string, number> = {},
   now = new Date(),
+  pointsPerSearch: number = POINTS_PER_SEARCH,
 ): RecoveryPlan {
   const empty = (reason: RecoveryPlan['reason']): RecoveryPlan => ({ steps: [], progress: {}, searchCount: 0, reason })
   if (round >= MAX_ROUTINE_RECOVERY_ROUNDS) return empty('limit')
@@ -51,7 +52,7 @@ export function planRoutineRecovery(
   const search = progressPair(stats!.searchPoints)
   const configuredCount = Math.max(1, Math.floor(settings.searchesPerBatch) || 1)
   const searchCount = steps.includes('search') && search
-    ? Math.min(configuredCount, Math.ceil((search[1] - search[0]) / POINTS_PER_SEARCH))
+    ? Math.min(configuredCount, Math.ceil((search[1] - search[0]) / pointsPerSearch))
     : 0
   return {
     steps, searchCount,

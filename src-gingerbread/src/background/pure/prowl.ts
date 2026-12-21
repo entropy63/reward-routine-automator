@@ -55,3 +55,39 @@ export function prowlSearchCount(rand: () => number = Math.random): number {
   const n = PROWL_MIN_SEARCHES + Math.floor(rand() * span)
   return Math.min(PROWL_MAX_SEARCHES, Math.max(PROWL_MIN_SEARCHES, n))
 }
+
+// ---------- 6.12.0: whether this prowl round runs, and how big ----------
+//
+// One pure verdict for prowlFire: off, quiet hours (crossing midnight; end =
+// start means no window — inQuietHours owns that), or the day's search cap
+// already met → skip. Otherwise the usual 2–5 draw, trimmed so it never runs
+// more searches than the points left need at the LEARNED rate. A missing or
+// stale read is unknown, and unknown runs the plain draw (the only wrong
+// answer is skipping something not done).
+import type { Settings } from '../../shared/settings.ts'
+import type { Stats } from '../../shared/storage.ts'
+import { inQuietHours } from './run-tools.ts'
+import { progressPair, statsAreCurrent } from './verdicts.ts'
+
+export type ProwlPlan =
+  | { action: 'run'; count: number }
+  | { action: 'skip'; reason: 'off' | 'quiet' | 'cap' }
+
+export function prowlPlan(
+  settings: Pick<Settings, 'randomSearchEnabled' | 'quietHoursEnabled' | 'quietHoursStart' | 'quietHoursEnd'>,
+  stats: Stats | null | undefined,
+  now: Date,
+  pointsPerSearch: number,
+  rand: () => number = Math.random,
+): ProwlPlan {
+  if (!settings.randomSearchEnabled) return { action: 'skip', reason: 'off' }
+  if (inQuietHours(settings, now)) return { action: 'skip', reason: 'quiet' }
+  const pair = statsAreCurrent(stats, now) ? progressPair(stats?.searchPoints) : null
+  let count = prowlSearchCount(rand)
+  if (pair) {
+    const left = pair[1] - pair[0]
+    if (left <= 0) return { action: 'skip', reason: 'cap' }
+    count = Math.min(count, Math.max(1, Math.ceil(left / pointsPerSearch)))
+  }
+  return { action: 'run', count }
+}

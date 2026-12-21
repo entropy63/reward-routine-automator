@@ -90,6 +90,7 @@ function harness(options: { enabled?: string[]; readings?: ReturnType<typeof mak
     checkRedeemAvailability: async () => {}, runStartupClaim: async () => {},
     openDailySetOnRewardsDashboard: async () => {}, openKeepEarningActivities: async () => {},
     runRandomImageSearch: async () => { images++; if (options.pauseDuringImage) await runInContext('requestPause()', context) },
+    currentPointsPerSearch: async () => 3,
     startSearchBatch: async (value: any = {}) => {
       searches.push(value); stored.batch = { runId: 1, remaining: value.count || 1, tabId: 7, nextRunAt: 0 }
     },

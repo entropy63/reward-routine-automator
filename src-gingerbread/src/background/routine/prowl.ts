@@ -18,10 +18,8 @@ import { readRunState } from '../core/run-state.ts'
 import { setLastTabAction } from '../core/log.ts'
 import { KEYS, getLocal } from '../../shared/storage.ts'
 import type { Stats } from '../../shared/storage.ts'
-import { progressPair, statsAreCurrent } from '../pure/verdicts.ts'
-import { prowlDelayMs, prowlSearchCount, prowlWindowMs } from '../pure/prowl.ts'
-import { startSearchBatch } from './search.ts'
-import { inQuietHours } from '../pure/run-tools.ts'
+import { prowlDelayMs, prowlPlan, prowlWindowMs } from '../pure/prowl.ts'
+import { startSearchBatch, currentPointsPerSearch } from './search.ts'
 
 export const PROWL_ALARM = 'prowlTick'
 
@@ -64,21 +62,20 @@ export async function prowlFire(): Promise<void> {
   // The toggle-off path clears the alarm too; this is the belt to that
   // suspenders, for the race where the toggle landed after the alarm fired.
   if (!settings.randomSearchEnabled) return
-  if (inQuietHours(settings)) { await drawAndArm(); return }
 
   const state = await readRunState()
   const busy = state.batch != null || state.routine != null || state.activity != null
   if (!busy) {
-    // A fresh read showing the day's search points already done means this
-    // round has nothing to earn — and startSearchBatch's right-sizing would
-    // happily run the full count past a met cap, so the check lives here.
+    // One pure verdict (pure/prowl.ts prowlPlan): quiet hours, the day's cap
+    // already met, and a draw trimmed to the points left at the learned rate.
+    // startSearchBatch's right-sizing would happily run the full count past a
+    // met cap, so the check lives here.
     const stats = await getLocal<Stats>(KEYS.lastStats)
-    const pair = statsAreCurrent(stats) ? progressPair(stats?.searchPoints) : null
-    if (!pair || pair[1] - pair[0] > 0) {
-      const count = prowlSearchCount()
-      await setLastTabAction(`Prowl — ${count} background search${count === 1 ? '' : 'es'}`, true)
-      await startSearchBatch({ count, prowl: true })
-    } else {
+    const plan = prowlPlan(settings, stats, new Date(), await currentPointsPerSearch())
+    if (plan.action === 'run') {
+      await setLastTabAction(`Prowl — ${plan.count} background search${plan.count === 1 ? '' : 'es'}`, true)
+      await startSearchBatch({ count: plan.count, prowl: true })
+    } else if (plan.reason === 'cap') {
       await setLastTabAction('Prowl — today’s searches are already done, skipped', true)
     }
   }

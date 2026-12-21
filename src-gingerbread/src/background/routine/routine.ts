@@ -23,7 +23,7 @@ import { invalidateStatsEvidence } from '../readers/stats.ts'
 import { startRunRecord, recordRunEvent, finishRunRecord } from '../core/run-history.ts'
 import { inQuietHours, quietHoursEndAt } from '../pure/run-tools.ts'
 import { remainingSteps } from '../pure/remaining.ts'
-import { startSearchBatch } from './search.ts'
+import { startSearchBatch, currentPointsPerSearch } from './search.ts'
 import { runStartupClaim } from '../readers/claim.ts'
 import { openDailySetOnRewardsDashboard, openKeepEarningActivities } from '../readers/rewards-section.ts'
 import { runRandomImageSearch } from '../images/image-search.ts'
@@ -706,7 +706,8 @@ async function verifyAndFinishRoutine(): Promise<void> {
     const settings = await getSettings()
     const stats = await getLocal<Stats>(KEYS.lastStats)
     const plan = planRoutineRecovery(stats, readStarted, state.routine.enabledSteps || [], settings,
-      state.routine.recoveryRound || 0, state.routine.recoveryProgress || {})
+      state.routine.recoveryRound || 0, state.routine.recoveryProgress || {}, new Date(),
+      await currentPointsPerSearch())
     if (!plan.steps.length) {
       if (plan.reason === 'limit' || plan.reason === 'no-progress' || plan.reason === 'stale-read') {
         await setLastTabAction('Routine verification stopped: ' + plan.reason + '; remaining work needs a later check', null)
