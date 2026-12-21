@@ -70,7 +70,9 @@
    * toward navy. Measured >= 4.5:1 on surface/elevated for all 9 themes. */
   --accent-text: color-mix(in srgb, var(--accent) 75%, #ffffff);
   /* The gradient: progress fills, active marks, the Run button. Only those. */
-  --grad: linear-gradient(90deg, var(--accent), var(--accent-2));
+  --grad-from: var(--accent);
+  --grad-to: var(--accent-2);
+  --grad: linear-gradient(90deg, var(--grad-from), var(--grad-to));
   --grad-diag: linear-gradient(135deg, var(--accent), var(--accent-2));
   /* Run-button fill: the cyan end is pulled halfway back to the accent so a
    * white glyph keeps >= 3:1 (white on pure cyan is 1.7:1). */
@@ -112,6 +114,10 @@ html[data-appearance='light'] {
   --overlay: rgba(30, 34, 54, 0.4);
   --live: #0b8f6b;
   --stop: #d6293b;
+  /* Light: both gradient stops sunk toward navy so the last bar and completed
+   * cells reach >= 3:1 against white (cyan #22d3ee alone is 1.7:1). */
+  --grad-from: color-mix(in srgb, var(--accent) 72%, #10112a);
+  --grad-to: color-mix(in srgb, var(--accent-2) 55%, #10112a);
   --accent-text: color-mix(in srgb, var(--accent) 45%, #10112a);
   --focus: var(--accent-text);
   color-scheme: light;

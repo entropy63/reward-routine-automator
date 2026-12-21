@@ -25,3 +25,30 @@
   .status-chip, .status-chip__dot, .status-chip__dot::after, .run-btn, .run-btn__bar, .pause-pop { animation: none !important; transition: none !important; }
 }
 .app[data-low-power='true'] :is(.status-chip, .status-chip__dot, .status-chip__dot::after, .run-btn, .run-btn__bar, .pause-pop) { animation: none !important; transition: none !important; }
+/* ---------- WP3: Today tiles ---------- */
+/* Tile enter: fade + 8px rise, staggered 45ms by grid position. */
+[data-motion='on'] .today-widget-grid > .popup-widget .tile { animation: oreo-tile-in 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+[data-motion='on'] .today-widget-grid > .popup-widget:nth-child(2) .tile { animation-delay: 45ms; }
+[data-motion='on'] .today-widget-grid > .popup-widget:nth-child(3) .tile { animation-delay: 90ms; }
+[data-motion='on'] .today-widget-grid > .popup-widget:nth-child(4) .tile { animation-delay: 135ms; }
+[data-motion='on'] .today-widget-grid > .popup-widget:nth-child(n+5) .tile { animation-delay: 180ms; }
+@keyframes oreo-tile-in { from { opacity: 0; transform: translateY(8px); } }
+/* 14-day bars: scaleY from the baseline, 20ms stagger; later value changes ease. */
+[data-motion='on'] .daybar { transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); animation: oreo-bar-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 20ms); }
+@keyframes oreo-bar-up { from { transform: scaleY(0); } }
+/* Ring + gauge arcs: stroke-dashoffset eases to the new value. */
+[data-motion='on'] .ring-fill { transition: stroke-dashoffset 0.6s ease-out, opacity 0.2s; animation: oreo-ring-in 0.9s ease-out backwards; }
+@keyframes oreo-ring-in { from { stroke-dashoffset: var(--circ); } }
+[data-motion='on'] .gauge-arc__fill { transition: stroke-dashoffset 0.6s ease-out, opacity 0.2s; animation: oreo-gauge-in 0.9s ease-out backwards; }
+@keyframes oreo-gauge-in { from { stroke-dashoffset: var(--len); } }
+/* Run strip: each filled cell grows scaleX; log rows ease in. */
+[data-motion='on'] .strip__cell::after { transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
+[data-motion='on'] .runlog__row { animation: item-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+[data-motion='on'] .fresh--busy svg { animation: oreo-spin 0.9s linear infinite; }
+@keyframes oreo-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .today-widget-grid .tile, .daybar, .ring-fill, .gauge-arc__fill, .strip__cell::after, .runlog__row, .fresh svg {
+    animation: none !important;
+    transition: none !important;
+  }
+}

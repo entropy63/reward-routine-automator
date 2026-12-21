@@ -36,12 +36,12 @@ test('bare cap values and stale readings never invent completed past days', () =
 
 test('widget sanitation preserves intentional empty boards and valid preferences', () => {
   assert.deepEqual(normalizeWidgets({ v: 1, items: [] }), [])
-  assert.deepEqual(normalizeWidgets({ v: 1, items: [{ id: 'history', size: 'compact' }, { id: 'history', size: 'wide' }, { id: 'other', size: 'wide' }, { id: 'balance', size: 'invalid' }] }), [{ id: 'history', size: 'compact' }, { id: 'balance', size: 'wide' }])
+  assert.deepEqual(normalizeWidgets({ v: 1, s: 1, items: [{ id: 'history', size: 'compact' }, { id: 'history', size: 'wide' }, { id: 'other', size: 'wide' }, { id: 'balance', size: 'invalid' }] }), [{ id: 'history', size: 'compact' }, { id: 'balance', size: 'wide' }])
   assert.ok(normalizeWidgets(null, true).some(widget => widget.id === 'goal'))
 })
 
 test('widget move and resize preserve hidden widgets and unrelated preferences', () => {
-  const items = normalizeWidgets({ v: 1, items: [{ id: 'history', size: 'compact' }, { id: 'balance', size: 'wide' }] })
+  const items = normalizeWidgets({ v: 1, s: 1, items: [{ id: 'history', size: 'compact' }, { id: 'balance', size: 'wide' }] })
   assert.deepEqual(moveWidget(resizeWidget(items, 'history', 'detailed'), 'history', 1), [{ id: 'balance', size: 'wide' }, { id: 'history', size: 'detailed' }])
   assert.deepEqual(items, [{ id: 'history', size: 'compact' }, { id: 'balance', size: 'wide' }])
 })
