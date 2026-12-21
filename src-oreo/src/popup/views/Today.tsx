@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Settings, StepId } from '../../shared/settings.ts'
 import { STEP_LABEL } from '../../shared/settings.ts'
@@ -74,7 +74,10 @@ export function Today({ settings, stats, history, motionOn, editing, onEditingCh
   const now = useNow(running && !view!.paused && !view!.pausing)
   const [resuming, setResuming] = useState(false)
   const [refreshBusy, setRefreshBusy] = useState(false)
-  const resume = async () => { setResuming(true); try { await sendMessage({ type: 'RESUME_ACTIVITY' }) } finally { setResuming(false) } }
+  // The worker answers at once and resumes in the background, so stay "checking" until the pause clears (30 s cap, reset on failure).
+  const resume = async () => { setResuming(true); try { const r = await sendMessage({ type: 'RESUME_ACTIVITY' }); if (r && 'ok' in r && r.ok === false) setResuming(false) } catch { setResuming(false) } }
+  useEffect(() => { if (!runState.pause) setResuming(false) }, [runState.pause])
+  useEffect(() => { if (!resuming) return; const t = setTimeout(() => setResuming(false), 30000); return () => clearTimeout(t) }, [resuming])
   const refresh = onRefresh ?? (async () => { setRefreshBusy(true); try { await sendMessage({ type: 'REFRESH_STATS' }) } finally { setRefreshBusy(false) } })
   const isRefreshing = refreshing ?? refreshBusy
 

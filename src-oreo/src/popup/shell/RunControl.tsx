@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { Message, MessageResponse } from '../../shared/messages.ts'
 import type { RunState } from '../../shared/storage.ts'
+import { loadPeak, savePeak } from '../lib/run-peak.ts'
 import { PausePopover } from './PausePopover.tsx'
 import { RunButton } from './RunButton.tsx'
 import {
@@ -28,8 +29,10 @@ function useMaxRemaining(runState: RunState): number {
   if (!batch) {
     if (!runState.routine) seen.current = { runId: -1, max: 0 }
   } else {
-    if (seen.current.runId !== batch.runId) seen.current = { runId: batch.runId, max: 0 }
-    seen.current.max = Math.max(seen.current.max, batch.remaining)
+    if (seen.current.runId !== batch.runId) seen.current = { runId: batch.runId, max: loadPeak(batch.runId)?.peak ?? 0 }
+    const before = seen.current.max
+    seen.current.max = Math.max(before, batch.remaining)
+    if (seen.current.max !== before || before === 0) savePeak({ runId: batch.runId, peak: seen.current.max, startDone: loadPeak(batch.runId)?.startDone ?? null })
   }
   return seen.current.max
 }
@@ -74,7 +77,7 @@ export function RunControl({ runState, send }: Props) {
     return () => clearTimeout(timer)
   }, [wanted, shown, hover, focus, touch, dismissed])
   useEffect(() => { if (!hover && !focus) setDismissed(false) }, [hover, focus])
-  useEffect(() => { if (!available) { setTouch(false); setShown(false) } }, [available])
+  useEffect(() => { if (!available) { setTouch(false); setShown(false); setHover(false) } }, [available])
 
   // Touch: auto-close after 4s, and a tap outside closes it.
   useEffect(() => {

@@ -8,6 +8,7 @@ import { streakIsActive } from '../../background/pure/earning-rules.ts'
 import type { StreakKey } from '../../background/pure/earning-rules.ts'
 import { streakWeek } from '../lib/streak-week.ts'
 import type { StreakDay } from '../lib/streak-week.ts'
+import { loadPeak, savePeak } from '../lib/run-peak.ts'
 
 // ---------- 14-day bars ----------
 export interface DayBar { day: string; pts: number; ratio: number; last: boolean }
@@ -83,8 +84,15 @@ export function streakRows(settings: Settings, stats: Stats | null, streakHistor
 export interface RunPeak { runId: number; peak: number; startDone: number | null }
 /** Tracks, per batch run, the biggest `remaining` seen (the total) and the search points at the start. */
 export function nextRunPeak(prev: RunPeak | null, batch: NonNullable<RunState['batch']>, done: number | null): RunPeak {
-  if (!prev || prev.runId !== batch.runId) return { runId: batch.runId, peak: batch.remaining, startDone: done }
-  return { ...prev, peak: Math.max(prev.peak, batch.remaining), startDone: prev.startDone ?? done }
+  if (!prev || prev.runId !== batch.runId) {
+    const kept = loadPeak(batch.runId)
+    const next = { runId: batch.runId, peak: Math.max(kept?.peak ?? 0, batch.remaining), startDone: kept?.startDone ?? done }
+    savePeak(next)
+    return next
+  }
+  const next = { ...prev, peak: Math.max(prev.peak, batch.remaining), startDone: prev.startDone ?? done }
+  if (next.peak !== prev.peak || next.startDone !== prev.startDone) savePeak(next)
+  return next
 }
 
 export interface RunView {

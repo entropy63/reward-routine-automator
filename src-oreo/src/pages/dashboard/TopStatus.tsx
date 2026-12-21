@@ -16,8 +16,8 @@ export function TopStatus({ state, points, children }: { state: StatusChipState;
         <BrandMark size={28} className="dash-brand__logo" />
         <span className="dash-brand__name">Oreo</span>
       </span>
-      {/* role=status: a run starting/pausing is announced once, politely. */}
-      <span className="dash-topstatus__chip" role="status" aria-live="polite">
+      {/* The chip is its own role=status region: a run starting/pausing is announced once. */}
+      <span className="dash-topstatus__chip">
         <StatusChip state={state} />
       </span>
       {points != null && (

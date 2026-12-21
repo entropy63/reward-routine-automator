@@ -1,5 +1,5 @@
 import './HistoryChart.css'
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import type { CSSProperties } from 'react'
 import type { HistoryEntry } from '../../shared/storage.ts'
 
@@ -18,6 +18,7 @@ export function HistoryChart({
   history: HistoryEntry[]
   days?: number
 }) {
+  const gradId = `bar-grad-${useId().replace(/:/g, "")}`
   const recent = useMemo(() => history.slice(-days), [history, days])
 
   if (recent.length < 2) {
@@ -60,7 +61,7 @@ export function HistoryChart({
         aria-label={`Points earned per day over the last ${recent.length} days — one bar per day. ${summary}`}
       >
         <defs>
-          <linearGradient id="dash-bar-grad" x1="0" y1="1" x2="0" y2="0">
+          <linearGradient id={gradId} x1="0" y1="1" x2="0" y2="0">
             <stop offset="0" style={{ stopColor: 'var(--accent)' }} />
             <stop offset="1" style={{ stopColor: 'var(--accent-2)' }} />
           </linearGradient>
@@ -82,7 +83,7 @@ export function HistoryChart({
               width={barW.toFixed(1)}
               height={Math.max(h, 1.5).toFixed(1)}
               className={isLast ? 'chart-bar chart-bar--last' : 'chart-bar'}
-              style={{ '--i': Math.min(i, 40) } as CSSProperties}
+              style={{ '--i': Math.min(i, 40), ...(isLast ? { fill: `url(#${gradId})` } : {}) } as CSSProperties}
             />
           )
         })}
