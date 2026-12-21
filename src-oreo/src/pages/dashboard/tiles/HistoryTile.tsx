@@ -50,6 +50,9 @@ export function HistoryTile({ seat, ...rest }: TileProps) {
             } pts/day`
           : 'One snapshot per day, from the first stats read — the chart plots what the day earned.'}
       </p>
+      {goal <= 0 && !compact && (
+        <p className="dash-muted dash-goal-empty">No goal yet. Pick a gift card in the Redeem catalog and choose Set as goal.</p>
+      )}
       {goal > 0 && (
         <div className="dash-goal">
           <GoalBar balance={available} target={goal} daysRemaining={daysLeft} animate={animate} label={goalLabel} />
