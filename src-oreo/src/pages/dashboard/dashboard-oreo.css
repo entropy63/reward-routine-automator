@@ -110,10 +110,31 @@
 /* Gradient = progress only: the latest-day bar and the primary action. */
 .chart-bar { fill: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
 .chart-bar--last { fill: url(#dash-bar-grad); }
-.dash-panel .btn--primary { background: var(--grad-btn); border-color: transparent; color: var(--accent-ink); }
+.dash-panel .btn--primary { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+/* ONE gradient button: the primary Run action (Run the routine). Every other
+ * button, Start searches and Refresh included, is a plain accent fill. */
+.dash-controls > .btn--primary:first-child { background: var(--grad-btn); }
 .dash-points-chip__value, .dash-panel .delta--up { font-variant-numeric: tabular-nums; }
 /* Chart max/zero labels: readable size, text token (was 9px faint). */
 .chart-label { font-size: 11px; color: var(--text-dim); background: color-mix(in srgb, var(--surface) 80%, transparent); }
+
+/* ---------- streaks: one row per streak ---------- */
+.dash-streaks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); align-content: center; flex: 1; }
+.dash-panel.dash-streaks--compact .dash-streaks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-4); }
+.dash-streak { min-width: 0; display: grid; gap: 5px; }
+.dash-streak__head { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-sm); }
+.dash-streak__name { font-weight: var(--fw-strong); color: var(--text); }
+.dash-streak__day { color: var(--text-dim); font-variant-numeric: tabular-nums; font-weight: var(--fw-strong); }
+.dash-streak__cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.dash-streak__cell { height: 10px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); box-sizing: border-box; }
+.dash-streak__cell[data-state='done'] { background: var(--grad); border-color: transparent; }
+.dash-streak__cell[data-state='today'] { border: 1.5px solid var(--warn); background: color-mix(in srgb, var(--warn) 18%, var(--surface)); }
+.dash-streak__next { font-size: var(--fs-xs); color: var(--text-dim); }
+.dash-streak:not([data-active]) { opacity: 0.6; }
+@keyframes dash-cell-in { from { transform: scaleX(0); } }
+[data-motion='on'] .dash-streak__cell[data-state='done'] { transform-origin: left; animation: dash-cell-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+@media (prefers-reduced-motion: reduce) { .dash-streak__cell { animation: none !important; } }
+[data-low-power] .dash-streak__cell { animation: none !important; }
 
 /* ---------- focus (global ring comes from tokens; make sure tiles show it) */
 .dash-panel :is(button, a, select, input, [tabindex]):focus-visible,

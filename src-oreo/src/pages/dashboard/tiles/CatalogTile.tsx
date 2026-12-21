@@ -42,8 +42,11 @@ export function CatalogTile({ seat, ...rest }: TileProps) {
   // The redeem browser (search the whole catalog, values, goal, redeem) lives
   // behind a toggle on seats tall enough to hold it; the Overwatch cards stay
   // the default view.
-  const [browse, setBrowse] = useState(false)
+  // Oreo: the gift-card browser IS the default view wherever it fits (the
+  // 6.12.0 /redeem/sa/shop browser); the Overwatch coin cards stay one toggle
+  // away and are the view on the 1-tall seats.
   const canBrowse = seat.h >= 2
+  const [browse, setBrowse] = useState(true)
 
   if (browse && canBrowse) {
     return (
@@ -54,13 +57,13 @@ export function CatalogTile({ seat, ...rest }: TileProps) {
     )
   }
   const browseButton = canBrowse ? (
-    <button type="button" className="rb-back" onClick={() => setBrowse(true)}>Browse all redeem items →</button>
+    <button type="button" className="rb-back" onClick={() => setBrowse(true)}>Browse all gift cards →</button>
   ) : null
 
   if (!lastRedeem || !lastRedeem.options.length) {
     return (
-      <Tile id="catalog" title="Overwatch coins — catalog" seat={seat} {...rest}>
-        <p className="dash-muted">No catalog read yet — Refresh reads the /redeem search results.</p>
+      <Tile id="catalog" title="Redeem catalog" seat={seat} {...rest}>
+        <p className="dash-muted">No Overwatch coin cards read yet. Refresh stats to read them, or browse every gift card.</p>
         {browseButton}
       </Tile>
     )
@@ -99,7 +102,7 @@ export function CatalogTile({ seat, ...rest }: TileProps) {
   ]
 
   return (
-    <Tile id="catalog" title="Overwatch coins — catalog" seat={seat} {...rest}>
+    <Tile id="catalog" title="Redeem catalog" seat={seat} {...rest}>
       {asLines ? (
         /* The one-row catalog (the user's exact ask): title, points, stock
          * chip — one line per amount, ellipsized, never wrapped (a wrapped

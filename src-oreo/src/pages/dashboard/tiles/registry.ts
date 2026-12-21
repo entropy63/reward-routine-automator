@@ -90,7 +90,8 @@ export const TILES: Record<PanelId, TileMeta> = {
       { w: 6, h: 2 },
       { w: 8, h: 2 },
     ],
-    defaultStep: 0,
+    // Oreo: the default board shows the full chart + goal + estimate (4x2).
+    defaultStep: 2,
     seat: { x: 4, y: 0 },
   },
   streaks: {
@@ -109,7 +110,7 @@ export const TILES: Record<PanelId, TileMeta> = {
       { w: 8, h: 1 },
       { w: 6, h: 2 },
     ],
-    defaultStep: 0,
+    defaultStep: 3, // 4x2: a clean row per streak
     seat: { x: 8, y: 0 },
   },
   controls: {
@@ -139,11 +140,11 @@ export const TILES: Record<PanelId, TileMeta> = {
       { w: 4, h: 2 },
     ],
     defaultStep: 1,
-    seat: { x: 4, y: 1 },
+    seat: { x: 4, y: 2 },
   },
   catalog: {
     id: 'catalog',
-    title: 'Overwatch coins — catalog',
+    title: 'Redeem catalog',
     // 2026-09-11: 1-tall steps join the list (user: "The overwatch catalog
     // should be able to make it a 1:4 layout") — the one-row coin lines at
     // 4 and 6 wide, beside the original 2×1 mini.
@@ -152,10 +153,12 @@ export const TILES: Record<PanelId, TileMeta> = {
       { w: 4, h: 1 },
       { w: 6, h: 1 },
       { w: 4, h: 2 },
+      { w: 4, h: 3 },
       { w: 6, h: 2 },
     ],
-    defaultStep: 1,
-    seat: { x: 8, y: 1 },
+    // Oreo: 4x3 opens on the gift-card redeem browser (see CatalogTile).
+    defaultStep: 4,
+    seat: { x: 8, y: 2 },
   },
   news: {
     id: 'news',
@@ -185,8 +188,8 @@ export const TILES: Record<PanelId, TileMeta> = {
       { w: 6, h: 5 },
       { w: 6, h: 6 },
     ],
-    defaultStep: 3,
-    seat: { x: 8, y: 2 },
+    defaultStep: 2, // 4x3
+    seat: { x: 8, y: 5 },
   },
   log: {
     id: 'log',
@@ -201,7 +204,7 @@ export const TILES: Record<PanelId, TileMeta> = {
       { w: 6, h: 5 },
     ],
     defaultStep: 1,
-    seat: { x: 4, y: 3 },
+    seat: { x: 4, y: 4 },
   },
 }
 
