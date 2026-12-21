@@ -11,10 +11,15 @@ const enums: Record<string, readonly string[]> = {
   theme: ['catppuccin', 'geist', 'primer', 'nord', 'dracula', 'tokyo', 'gruvbox', 'rose'],
   background: ['aurora', 'bokeh', 'fireflies', 'swirl', 'glow', 'beams', 'rays', 'spotlight', 'meteors', 'snow', 'rain', 'bubbles', 'waves', 'stars', 'dots', 'grid', 'hex', 'checker', 'stripes', 'mesh', 'ripple', 'orbit', 'retro', 'noise', 'cursor', 'particles', 'parallax', 'constellation', 'none'],
 }
+const MODES = ['auto', 'on', 'off']
+Object.assign(enums, { goalMode: ['number', 'redeem'], streakSearchMode: MODES, streakDailySetMode: MODES, streakEdgeMode: MODES, streakBingAppMode: MODES, streakVisualMode: MODES })
+// Display text for a saved Redeem goal is longer than the usual 100-char string.
+const stringMax: Record<string, number> = { goalRedeemTitle: 300, goalRedeemLabel: 300, goalRedeemHref: 500 }
 const ranges: Record<string, [number, number]> = {
   searchesPerBatch: [1, 1000], minDelaySec: [0, 3600], maxDelaySec: [0, 3600],
   prowlMinIntervalMin: [1, 1440], prowlMaxIntervalMin: [1, 1440], tabCloseDelaySec: [0, 60],
   dailySetMaxTiles: [1, 10], keepEarningMaxTiles: [0, 20], redeemGoalPts: [0, 10000000],
+  runsPerDay: [1, 24], bonusLevelUpPts: [0, 100000], bonusDefaultSearchPts: [0, 100000],
   backgroundBrightness: [0, 200], tileBlur: [0, 30], popupHeight: [0, 600], restockIntervalMin: [15, 1440],
 }
 
@@ -36,7 +41,7 @@ export function validateSettings(value: unknown, defaults: Settings, strict = tr
       const allowed = key === 'startupOrder' ? STEPS : key === 'querySourceOrder' ? ['bingAutosuggest', 'googleTrends', 'wikipedia', 'uselessFacts', 'local'] : ['today', 'runNow', 'redeem', 'activity']
       valid = valid && (setting as unknown[]).every((part) => allowed.includes(String(part)))
     } else if (typeof fallback === 'string') {
-      valid = shortString(setting, 100)
+      valid = shortString(setting, stringMax[key] ?? 100)
       if (enums[key]) valid = enums[key].includes(setting as string)
       else if (/Time$|HoursStart$|HoursEnd$/.test(key)) valid = typeof setting === 'string' && TIME.test(setting)
       else if (key === 'accentColor') valid = setting === '' || (typeof setting === 'string' && /^#?[\da-f]{6}$/i.test(setting))

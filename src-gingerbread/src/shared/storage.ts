@@ -5,6 +5,8 @@
 // five log rows) — the fifth build is a rewrite of the code, not of the
 // storage schema, so an account mid-routine keeps its history and marks.
 
+import type { RawStreakCard, StreakCard, StreakKey, StreakDayRow } from '../background/pure/earning-rules.ts'
+
 // ---------- storage.local documents ----------
 
 // The four Rewards streak values a read reports, each the raw display string
@@ -41,6 +43,16 @@ export interface Stats {
   searchPoints: string | null
   activities: Activities
   keepEarning?: KeepEarningCounts | null
+  // ---- Goal-estimate reads (6.12.0). All optional: an absent/null value means
+  // "the page did not say", and the estimate then learns or guesses instead. ----
+  /** Dashboard "Your perks": the two monthly bonus amounts. */
+  perks?: { levelUp: number | null; defaultSearch: number | null } | null
+  /** Sum of the Daily set tiles' points ("3 tiles × 10"). */
+  dailySetPts?: number | null
+  /** Keep earning "10/30": points earned so far / the section's total. */
+  keepEarningPts?: { earned: number; total: number } | null
+  /** Each streak card's day, next-day reward and day-7 reward. */
+  streakCards?: Partial<Record<StreakKey, StreakCard | null>> | null
 }
 
 // A page read before the merge: every field optional, since either page may
@@ -54,10 +66,19 @@ export type RawStats = {
   searchPoints?: string | null
   activities?: Partial<Activities>
   keepEarning?: KeepEarningCounts | null
+  // Raw page text for the estimate reads; pure/merge-stats parses it.
+  perksText?: string | null
+  dailySetText?: string | null
+  keepEarningText?: string | null
+  streakCards?: Partial<Record<StreakKey, RawStreakCard | null>> | null
 }
 
 // One day of the points history (pointsHistory): the day's FIRST balance and
 // its LAST, so both "earned today" and the trend line come from one list.
+// Per-day streak positions and source totals the goal estimate learns from
+// (streakHistory). The row shape lives with its pure helpers.
+export type StreakHistory = StreakDayRow[]
+
 export interface HistoryEntry {
   day: string
   first: number
@@ -313,6 +334,7 @@ export const KEYS = {
   lastScheduledDay: 'lastScheduledDay',
   lastQuery: 'lastQuery',
   pointsHistory: 'pointsHistory',
+  streakHistory: 'streakHistory',
   lastTabAction: 'lastTabAction',
   lastRewards: 'lastRewards',
   lastStatsLog: 'lastStatsLog',

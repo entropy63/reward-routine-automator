@@ -49,3 +49,25 @@ test('navigation backgrounds require booleans for writes and recover malformed s
     }
   }
 })
+
+test('estimate settings: defaults, enums, ranges and long goal text', () => {
+  assert.equal(DEFAULT_SETTINGS.goalMode, 'number')
+  assert.equal(DEFAULT_SETTINGS.runsPerDay, 1)
+  assert.equal(DEFAULT_SETTINGS.bonusLevelUpPts, 420)
+  assert.equal(DEFAULT_SETTINGS.bonusDefaultSearchPts, 210)
+  assert.equal(DEFAULT_SETTINGS.defaultSearchBing, false)
+  for (const key of ['streakSearchMode', 'streakDailySetMode', 'streakEdgeMode', 'streakBingAppMode', 'streakVisualMode'] as const) {
+    assert.equal(DEFAULT_SETTINGS[key], 'auto')
+    assert.deepEqual(validateSettings({ [key]: 'off' }, DEFAULT_SETTINGS), { [key]: 'off' })
+    assert.throws(() => validateSettings({ [key]: 'sometimes' }, DEFAULT_SETTINGS), new RegExp(`Invalid setting: ${key}`))
+  }
+  assert.throws(() => validateSettings({ goalMode: 'both' }, DEFAULT_SETTINGS))
+  assert.throws(() => validateSettings({ runsPerDay: 0 }, DEFAULT_SETTINGS))
+  assert.throws(() => validateSettings({ bonusLevelUpPts: -1 }, DEFAULT_SETTINGS))
+  const long = 'x'.repeat(250)
+  assert.deepEqual(validateSettings({ goalRedeemLabel: long, goalRedeemHref: 'https://rewards.bing.com/' + 'a'.repeat(300) }, DEFAULT_SETTINGS).goalRedeemLabel, long)
+  assert.throws(() => validateSettings({ goalRedeemLabel: 'x'.repeat(301) }, DEFAULT_SETTINGS))
+  // a corrupt saved field falls back alone
+  const n = normalizeSettings({ goalMode: 'bogus', runsPerDay: 3 }, DEFAULT_SETTINGS)
+  assert.equal(n.goalMode, 'number'); assert.equal(n.runsPerDay, 3)
+})

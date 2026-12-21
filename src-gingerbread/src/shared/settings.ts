@@ -65,6 +65,9 @@ export type BackgroundStyle =
 // claim is early so pending points land before the verdicts judge).
 export type StepId = 'stats' | 'claim' | 'dailySet' | 'keepEarning' | 'search' | 'imageSearch'
 
+export type GoalMode = 'number' | 'redeem'
+export type StreakMode = 'auto' | 'on' | 'off'
+
 export interface Settings {
   startupEnabled: boolean // Master switch for the whole startup sequence
   startupOncePerDay: boolean // Skip the routine if it already ran today
@@ -120,6 +123,21 @@ export interface Settings {
   hiddenSections: string[] // Tabs hidden via the layout editor
   developerOptionsEnabled: boolean // The Activity view's dev gate
   experimentalFeatures: boolean // Experimental features gate
+  // ---- Goal estimate (6.12.0, task F). Appended; worker G shares the goal ones. ----
+  goalMode: GoalMode // 'number' = redeemGoalPts above; 'redeem' = a Redeem card saved below
+  goalRedeemTitle: string // The saved Redeem card's title (display)
+  goalRedeemLabel: string // Display label for the goal bar ('' = use the title)
+  goalRedeemPts: number // The saved Redeem card's points price (0 = none)
+  goalRedeemHref: string // The saved card's link on rewards.bing.com ('' = none)
+  runsPerDay: number // Routine runs per day, for the "runs to go" figure
+  streakSearchMode: StreakMode // 'auto' counts a streak only while it is being kept up
+  streakDailySetMode: StreakMode
+  streakEdgeMode: StreakMode
+  streakBingAppMode: StreakMode
+  streakVisualMode: StreakMode
+  defaultSearchBing: boolean // "Bing is my default": counts the default-search bonus
+  bonusLevelUpPts: number // Monthly level-up bonus, used when the page read misses
+  bonusDefaultSearchPts: number // Default-search bonus, used when the page read misses
 }
 
 // These defaults are captured from the maintainer's own live configuration
@@ -190,6 +208,22 @@ export const DEFAULT_SETTINGS: Settings = {
   hiddenSections: [],
   developerOptionsEnabled: false,
   experimentalFeatures: false,
+  goalMode: 'number',
+  goalRedeemTitle: '',
+  goalRedeemLabel: '',
+  goalRedeemPts: 0,
+  goalRedeemHref: '',
+  runsPerDay: 1,
+  // Auto: a streak counts only while its day number keeps moving (Edge and Bing
+  // app stay out until they do).
+  streakSearchMode: 'auto',
+  streakDailySetMode: 'auto',
+  streakEdgeMode: 'auto',
+  streakBingAppMode: 'auto',
+  streakVisualMode: 'auto',
+  defaultSearchBing: false,
+  bonusLevelUpPts: 420,
+  bonusDefaultSearchPts: 210,
 }
 
 // A stored settings blob wins key by key over the defaults, so a value the
