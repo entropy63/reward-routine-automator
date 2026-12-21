@@ -47,24 +47,6 @@
   gap: 6px;
 }
 .rewards-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; text-decoration: none; }
-.status-pill {
-  max-width: 116px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 9px;
-  border-radius: var(--r-full);
-  background: var(--surface-2);
-  color: var(--text-dim);
-  border: 1px solid var(--line);
-}
-.status-pill--live {
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-color: transparent;
-}
 .icon-btn {
   display: grid;
   place-items: center;

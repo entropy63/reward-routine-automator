@@ -143,3 +143,19 @@ export const BellIcon = (p: IconProps) => (
     <path d="M10.3 20a2 2 0 0 0 3.4 0" />
   </svg>
 )
+
+// Oreo shell (WP2): the top bar's "..." menu and the pause popover.
+export const MoreIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="5" cy="12" r="1.4" />
+    <circle cx="12" cy="12" r="1.4" />
+    <circle cx="19" cy="12" r="1.4" />
+  </svg>
+)
+
+export const PauseIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <rect x="6" y="5" width="4" height="14" rx="1" />
+    <rect x="14" y="5" width="4" height="14" rx="1" />
+  </svg>
+)

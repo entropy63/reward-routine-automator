@@ -17,8 +17,23 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await context.route('https://**/*', route => route.fulfill({status:404,body:'offline fixture'}));
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
     const id = new URL(worker.url()).hostname;
-    async function checkRewardsLink(page) {
-      const link=page.getByRole('link',{name:'Open Bing Rewards',exact:true});
+    // Oreo shell: the Rewards link, Customize widgets, Run options and the
+    // Developer tools live in the top bar's "..." menu.
+    async function openMenu(page) {
+      const button=page.getByRole('button',{name:'More',exact:true});
+      if(await button.getAttribute('aria-expanded')!=='true')await button.click();
+      await page.getByRole('menu',{name:'More',exact:true}).waitFor();
+    }
+    async function menuClick(page,name) {
+      await openMenu(page);
+      await page.getByRole(name==='Customize widgets'||name==='Preview every banner'?'menuitemcheckbox':'menuitem',{name,exact:true}).click();
+      await page.getByRole('menu',{name:'More',exact:true}).waitFor({state:'hidden'});
+    }
+    async function toggleCustomize() { await menuClick(popup,'Customize widgets'); }
+    async function checkRewardsLink(page,inMenu=false) {
+      let link;
+      if(inMenu){await openMenu(page);link=page.getByRole('menuitem',{name:'Open Bing Rewards',exact:true})}
+      else link=page.getByRole('link',{name:'Open Bing Rewards',exact:true});
       assert.equal(await link.getAttribute('href'),'https://rewards.bing.com/dashboard');
       const opened=context.waitForEvent('page');
       await link.click();
@@ -40,43 +55,35 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
         return match ? Number(match[1]) : filter==='none' ? 0 : NaN;
       },{message:`${surface} follows Glass blur`}).toBe(pixels);
     }
+    // Oreo shell: the bars are in the layout flow (never over the content). The
+    // "backing" setting only decides whether the bar paints a solid fill: the top
+    // bar uses --bg, the dock uses --surface; off = transparent. No blur either way.
     async function checkBarrier(bar, visible, surface) {
-      const pseudo=bar==='top'?'::before':'::after';
       await expect(popup.locator('.app')).toHaveAttribute(`data-${bar}-bar-background`,String(visible));
-      const state=await popup.locator('.app').evaluate((app,pseudo)=>{
-        const style=getComputedStyle(app,pseudo),bounds=app.getBoundingClientRect();
-        const probe=document.createElement('span');probe.style.backgroundColor='var(--bg)';app.append(probe);
+      const state=await popup.locator('.app').evaluate((app,bar)=>{
+        const element=app.querySelector(bar==='top'?'.topbar':'.tabbar'),stage=app.querySelector('.stage'),style=getComputedStyle(element);
+        const probe=document.createElement('span');probe.style.backgroundColor=bar==='top'?'var(--bg)':'var(--surface)';app.append(probe);
         const expected=getComputedStyle(probe).backgroundColor;probe.remove();
-        return {background:style.backgroundColor,expected,filter:style.backdropFilter,image:style.backgroundImage,
-          content:style.content,display:style.display,visibility:style.visibility,opacity:Number(style.opacity),
-          width:parseFloat(style.width),height:parseFloat(style.height),top:parseFloat(style.top),bottom:parseFloat(style.bottom),
-          appWidth:bounds.width,topClearance:app.querySelector('.topbar').getBoundingClientRect().bottom-bounds.top,
-          bottomClearance:bounds.bottom-(app.querySelector('.tabbar')?.getBoundingClientRect().top??bounds.bottom)};
-      },pseudo);
-      const rendered=state.content!=='none'&&state.content!=='normal'&&state.display!=='none'&&state.visibility!=='hidden'&&state.opacity>0;
-      if(visible){
-        assert.ok(rendered,`${surface} renders a backing strip`);
-        assert.equal(state.opacity,1,`${surface} has full opacity`);
-        assert.equal(state.background,state.expected,`${surface} uses the opaque app background`);
-        assert.ok(!state.background.startsWith('rgba(')||state.background.endsWith(', 1)'),`${surface} is opaque`);
-        assert.ok(state.width>=state.appWidth-1,`${surface} spans the full popup width`);
-        assert.ok(state.height>=(bar==='top'?state.topClearance:state.bottomClearance)-1,`${surface} covers the bar and its outer margin`);
-        assert.equal(bar==='top'?state.top:state.bottom,0,`${surface} reaches the popup edge`);
-      }else{
-        assert.ok(!rendered||state.background==='rgba(0, 0, 0, 0)',`${surface} clears the backing strip`);
-      }
+        const box=element.getBoundingClientRect(),stageBox=stage.getBoundingClientRect(),appBox=app.getBoundingClientRect();
+        return {background:style.backgroundColor,expected,filter:style.backdropFilter,position:style.position,
+          clear:bar==='top'?stageBox.top-box.bottom:box.top-stageBox.bottom,width:box.width,appWidth:appBox.width};
+      },bar);
+      if(visible)assert.equal(state.background,state.expected,`${surface} paints the solid fill`);
+      else assert.equal(state.background,'rgba(0, 0, 0, 0)',`${surface} clears the fill`);
       assert.equal(state.filter,'none',`${surface} is independent of Glass blur`);
-      assert.equal(state.image,'none',`${surface} has no backing image`);
+      assert.notEqual(state.position,'absolute',`${surface} is in the layout flow`);
+      assert.ok(state.clear>=-1,`${surface} never overlaps the scrolling content`);
       return state;
     }
-    async function chromePaint() {
-      return popup.locator('.topbar,.tabbar,.tabbar .tab').evaluateAll(elements=>elements.map(element=>{
-        const style=getComputedStyle(element);
-        return {background:style.backgroundColor,image:style.backgroundImage,filter:style.backdropFilter,shadow:style.boxShadow,border:style.borderColor};
-      }));
+    // The bars no longer frost the backdrop: assert they stay flat.
+    async function checkFlat(locator, surface) {
+      await locator.first().waitFor();
+      assert.equal(await locator.first().evaluate(element=>getComputedStyle(element).backdropFilter),'none',`${surface} stays flat`);
     }
     async function checkEditing(editing) {
-      await expect(popup.getByRole('button',{name:'Customize widgets',exact:true})).toHaveAttribute('aria-pressed',String(editing));
+      await openMenu(popup);
+      await expect(popup.getByRole('menuitemcheckbox',{name:'Customize widgets',exact:true})).toHaveAttribute('aria-checked',String(editing));
+      await popup.keyboard.press('Escape');
       await expect(popup.getByRole('button',{name:'Add widgets',exact:true})).toHaveCount(editing?1:0);
       await expect(popup.getByRole('button',{name:'Done editing',exact:true})).toHaveCount(editing?1:0);
       await expect(popup.locator('.today-toolbar')).toHaveCount(editing?1:0);
@@ -94,51 +101,114 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
       return [...row.subarray(1,4)];
     }
     async function checkContentUnderBars() {
-      for(const bar of ['top','bottom']){
-        const samples=[];
-        for(const visible of [false,true]){
-          await popupBackgrounds(bar==='top'&&visible,bar==='bottom'&&visible);
-          const barrier=await checkBarrier(bar,visible,`${bar} rendered backing`);
-          const card=popup.locator('[data-widget-id] .card')[bar==='top'?'first':'last']();
-          const original=await card.getAttribute('style');
-          const childStyles=await card.evaluate(element=>[...element.children].map(child=>child.getAttribute('style')));
-          try{
-            // Paint a real widget without changing its dimensions. The probe
-            // remains inside the actual scrolling content and stacking order.
-            await card.evaluate(element=>{
-              for(const [key,value] of Object.entries({background:'rgb(255, 0, 255)',backgroundImage:'none',borderRadius:'0',boxShadow:'none',backdropFilter:'none'}))element.style.setProperty(key.replace(/[A-Z]/g,letter=>`-${letter.toLowerCase()}`),value,'important');
-              for(const child of element.children)child.style.setProperty('visibility','hidden','important');
-            });
-            const position=await card.evaluate((element,bar)=>{
-              const app=document.querySelector('.app').getBoundingClientRect(),stage=document.querySelector('.stage'),before=element.getBoundingClientRect();
-              const wantedTop=bar==='top'?app.top-12:app.bottom-before.height+12;
-              stage.scrollTop+=before.top-wantedTop;
-              const bounds=element.getBoundingClientRect(),viewport=stage.getBoundingClientRect();
-              const x=Math.floor(bounds.left+bounds.width/2),y=Math.floor(bar==='top'?app.top+4:app.bottom-4);
-              return {x,y,top:bounds.top,bottom:bounds.bottom,stageTop:viewport.top,stageBottom:viewport.bottom,scrollTop:stage.scrollTop};
-            },bar);
-            assert.ok(position.scrollTop>0,`${bar} probe uses scrolled content`);
-            assert.ok(position.top<position.y&&position.bottom>position.y,`Actual widget passes behind the ${bar} bar`);
-            assert.ok(position.stageTop<=position.y&&position.stageBottom>position.y,`${bar} region belongs to the scroll viewport`);
-            assert.equal(await card.evaluate((element,{x,y})=>element.contains(document.elementFromPoint(x,y)),position),!visible,`${bar} backing also controls whether covered content receives pointer input`);
-            const pixel=await screenshotPixel(position.x,position.y);samples.push(pixel);
-            // Retained floating glass casts a subtle outer shadow even in the
-            // outer gap. Allow that paint while distinguishing opaque app fill
-            // from the bright marker beneath it.
-            if(visible){
-              const expected=barrier.expected.match(/[\d.]+/g).slice(0,3).map(Number);
-              assert.ok(pixel.every((channel,index)=>Math.abs(channel-expected[index])<=3),`${bar} strip visibly covers content with the app background: ${pixel}`);
-            }else assert.ok(pixel[0]>220&&pixel[1]<30&&pixel[2]>220,`Cleared ${bar} strip visibly reveals the scrolled widget: ${pixel}`);
-          }finally{
-            await card.evaluate((element,{original,childStyles})=>{
-              if(original===null)element.removeAttribute('style');else element.setAttribute('style',original);
-              [...element.children].forEach((child,index)=>{if(childStyles[index]===null)child.removeAttribute('style');else child.setAttribute('style',childStyles[index])});
-            },{original,childStyles});
-          }
-        }
-        assert.notDeepEqual(samples[0],samples[1],`${bar} switch changes actual content obstruction`);
+      // Docked bars: scrolled content stops at the bars instead of passing behind
+      // them, and the bar itself is what receives the pointer there.
+      for(const visible of [false,true]){
+        await popupBackgrounds(visible,visible);
+        await checkBarrier('top',visible,`top bar, backing ${visible}`);
+        await checkBarrier('bottom',visible,`dock, backing ${visible}`);
+        const geometry=await popup.locator('.app').evaluate(app=>{
+          const stage=app.querySelector('.stage'),top=app.querySelector('.topbar').getBoundingClientRect(),dock=app.querySelector('.tabbar').getBoundingClientRect(),box=stage.getBoundingClientRect();
+          const at=(x,y)=>document.elementFromPoint(x,y);
+          const topHit=at(top.left+top.width/2,top.top+4),dockHit=at(dock.left+8,dock.top+dock.height/2);
+          return {stageTop:box.top,stageBottom:box.bottom,barTop:top.bottom,dockTop:dock.top,
+            topIsBar:Boolean(topHit&&app.querySelector('.topbar').contains(topHit)),dockIsDock:Boolean(dockHit&&app.querySelector('.tabbar').contains(dockHit))};
+        });
+        assert.ok(geometry.stageTop>=geometry.barTop-1&&geometry.stageBottom<=geometry.dockTop+1,`stage sits between the bars (backing ${visible})`);
+        assert.ok(geometry.topIsBar&&geometry.dockIsDock,`bars own their own pixels (backing ${visible})`);
       }
       await popupBackgrounds(true,false);
+    }
+    // Oreo shell: the Run button, its pause pop-up, the status chip and the dock's
+    // arrow keys. runState is seeded from the worker; Pause goes through the real
+    // PAUSE_ACTIVITY handler, the "paused" step (effectiveAt) is written by hand
+    // because no real batch is executing in this fixture.
+    async function checkRunControl() {
+      const idle={v:1,stopEpoch:0,activity:null,batch:null,rightSizeRun:null,routine:null,captures:{capturing:[],opened:{}}};
+      const running={...idle,batch:{runId:1,remaining:8,tabId:null,nextRunAt:null}};
+      const page=await context.newPage();
+      page.on('pageerror',error=>errors.push(error.message));
+      await page.setViewportSize({width:440,height:600});
+      await worker.evaluate(rs=>chrome.storage.local.set({runState:rs}),idle);
+      await page.goto(`chrome-extension://${id}/index.html`);
+      await page.locator('.brand-glyph').waitFor();
+      await expect(page.locator('.status-chip')).toContainText('Idle');
+      await expect(page.getByRole('button',{name:'Run the routine',exact:true})).toHaveCount(1);
+      assert.equal(await page.locator('.pause-pop').count(),0,'No pause pop-up while idle');
+      // Dock: arrows move focus, aria-current marks the open tab, Run sits in the middle.
+      const today=page.getByRole('navigation',{name:'Main'}).getByRole('button',{name:'Today',exact:true});
+      await today.focus();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Redeem');
+      await page.keyboard.press('End');
+      assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Settings');
+      await page.keyboard.press('Home');
+      assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Today');
+      const order=await page.locator('.dock').evaluate(dock=>[...dock.querySelectorAll('.tab,.run-btn')].map(e=>e.getAttribute('aria-label')));
+      assert.deepEqual(order,['Today','Redeem','Run the routine','Activity','Settings']);
+      // Running: chip, badge, Stop name.
+      await worker.evaluate(rs=>chrome.storage.local.set({runState:rs}),running);
+      const run=page.getByRole('button',{name:'Stop run',exact:true});
+      await run.waitFor();
+      await expect(page.locator('.status-chip')).toContainText('Searching · 8 left');
+      await expect(page.locator('.run-btn__badge')).toHaveText('8 left');
+      const pop=page.locator('.pause-pop');
+      await expect(pop).toHaveAttribute('data-open','false');
+      // Hover opens it after ~150ms; the bridge keeps it open on the way up; leaving closes it.
+      await run.hover();
+      await expect(pop).toHaveAttribute('data-open','true');
+      await page.getByRole('button',{name:'Pause run',exact:true}).hover();
+      await page.waitForTimeout(450);
+      await expect(pop).toHaveAttribute('data-open','true');
+      await page.mouse.move(6,6);
+      await expect(pop).toHaveAttribute('data-open','false');
+      // Reduced motion: no fade / rise. Motion on: a 140ms fade.
+      assert.equal(await pop.evaluate(e=>getComputedStyle(e).transitionDuration.split(',')[0].trim()),'0.14s');
+      await page.emulateMedia({reducedMotion:'reduce'});
+      assert.equal(await pop.evaluate(e=>getComputedStyle(e).transitionDuration.split(',')[0].trim()),'0s','Reduced motion: instant');
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      // Keyboard: focus opens it, Tab reaches Pause, Esc closes and returns focus.
+      await run.focus();
+      await expect(pop).toHaveAttribute('data-open','true');
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Pause run');
+      await expect(pop).toHaveAttribute('data-open','true');
+      await page.keyboard.press('Escape');
+      await expect(pop).toHaveAttribute('data-open','false');
+      assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Stop run');
+      // Pause: the real handler writes the pause request; the chip says so.
+      await page.mouse.move(6,6);
+      await run.hover();
+      await page.getByRole('button',{name:'Pause run',exact:true}).click();
+      await expect(page.locator('.status-chip')).toContainText('Pausing');
+      await expect(page.getByRole('button',{name:'Cancel pause',exact:true})).toBeVisible();
+      await worker.evaluate(rs=>chrome.storage.local.set({runState:{...rs,pause:{requestedAt:1,effectiveAt:2}}}),running);
+      await expect(page.locator('.status-chip')).toContainText('Paused');
+      assert.equal(await page.locator('.status-chip').getAttribute('data-paused'),'true');
+      assert.equal(await page.locator('.run-btn').getAttribute('data-mode'),'paused');
+      await expect(page.getByRole('button',{name:'Resume run',exact:true})).toBeVisible();
+      // Touch: a tap opens [Pause][Stop run]; it closes itself after 4s.
+      await page.evaluate(()=>document.activeElement?.blur());
+      await page.mouse.move(6,6);
+      await expect(pop).toHaveAttribute('data-open','false');
+      await run.dispatchEvent('pointerdown',{pointerType:'touch',isPrimary:true});
+      await run.dispatchEvent('pointerup',{pointerType:'touch',isPrimary:true});
+      await run.dispatchEvent('click');
+      await expect(pop).toHaveAttribute('data-open','true');
+      await expect(pop.getByRole('button',{name:'Stop run',exact:true})).toBeVisible();
+      await expect(pop).toHaveAttribute('data-open','false',{timeout:6000});
+      // Mouse click = Stop (even while paused): back to idle.
+      await run.click();
+      await page.getByRole('button',{name:'Run the routine',exact:true}).waitFor();
+      await expect(page.locator('.status-chip')).toContainText('Idle');
+      assert.equal(await page.locator('.pause-pop').count(),0);
+      // Run options is a view, not a tab: chip opens it, Back returns.
+      await page.locator('.status-chip').click();
+      await page.getByRole('heading',{name:/Run/}).first().waitFor();
+      assert.equal(await page.locator('.brand-title').textContent(),'Run options');
+      await page.getByRole('button',{name:'Back',exact:true}).click();
+      assert.equal(await page.locator('.brand-title').textContent(),'Oreo');
+      await page.close();
     }
     async function setSwitch(page, label, key, checked) {
       const control=page.getByRole('switch',{name:label,exact:true});
@@ -173,13 +243,13 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
       }
       assert.equal(await slider.inputValue(),String(pixels));
       await popup.waitForFunction(async expected=>(await chrome.storage.sync.get('settings')).settings.tileBlur===expected,pixels);
-      await checkBlur(popup.locator('.topbar'),pixels,'Settings header');
+      await checkFlat(popup.locator('.topbar'),'Settings header');
       await checkBlur(slider.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " card ")][1]'),pixels,'Settings card');
       await popup.getByRole('button',{name:'Back',exact:true}).click();
       await popup.locator('[data-widget-id="balance"] .card').waitFor();
-      await checkBlur(popup.locator('.topbar'),pixels,'Today header');
+      await checkFlat(popup.locator('.topbar'),'Today header');
       await checkBlur(popup.locator('[data-widget-id="balance"] .card'),pixels,'Today widget');
-      await checkBlur(popup.locator('.tabbar .tab:not(.active)'),pixels,'Navigation button');
+      await checkFlat(popup.locator('.tabbar .tab:not(.active)'),'Navigation button');
       await checkBarrier('top',true,`Top backing at ${pixels}px blur`);
       await checkBarrier('bottom',true,`Bottom backing at ${pixels}px blur`);
     }
@@ -198,7 +268,7 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     for (const name of noticeNames) await popup.getByRole('button',{name:`Dismiss ${name} notification`,exact:true}).waitFor();
     assert.ok(await popup.locator('.notice').evaluateAll(cards=>cards.every(card=>card.getBoundingClientRect().width<=344&&card.scrollWidth<=card.clientWidth)));
     await popup.screenshot({path:path.join(output,'compact-notifications.png')});
-    await checkRewardsLink(popup);
+    await checkRewardsLink(popup,true);
     await popup.getByRole('button',{name:'Dismiss Bing app notification',exact:true}).focus();
     await popup.keyboard.press('Enter');
     for (const name of ['restock','sold-out']) await popup.getByRole('button',{name:`Dismiss ${name} notification`,exact:true}).click();
@@ -214,17 +284,17 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     assert.deepEqual((await worker.evaluate(()=>chrome.storage.local.get('redeemRestockNews'))).redeemRestockNews,{at:102,labels:['500 coins','1000 coins']});
     const liveAcknowledgements=await worker.evaluate(()=>chrome.storage.local.get(['dismissedNotice:bingApp','dismissedNotice:restock','dismissedNotice:soldOut']));
     await worker.evaluate(async()=>{const{settings}=await chrome.storage.sync.get('settings');await chrome.storage.sync.set({settings:{...settings,developerOptionsEnabled:true}})});
-    await popup.getByRole('button',{name:'Preview every banner',exact:true}).click();
+    await menuClick(popup,'Preview every banner');
     for (const name of noticeNames) await popup.getByRole('button',{name:`Dismiss ${name} notification`,exact:true}).waitFor();
     assert.ok(await popup.locator('.topbar').evaluate(e=>e.scrollWidth<=e.clientWidth),'Developer toolbar fits with the new shortcut');
     await expect.poll(()=>popup.locator('.notice').first().evaluate(element=>element.getBoundingClientRect().top>=document.querySelector('.topbar').getBoundingClientRect().bottom),{message:'Wrapped developer header leaves the first notice reachable'}).toBe(true);
     await popup.getByRole('button',{name:'Dismiss Bing app notification',exact:true}).click();
     assert.deepEqual(await worker.evaluate(()=>chrome.storage.local.get(['dismissedNotice:bingApp','dismissedNotice:restock','dismissedNotice:soldOut'])),liveAcknowledgements,'Preview dismissal does not change real acknowledgements');
-    await popup.getByRole('button',{name:'Preview every banner',exact:true}).click();
+    await menuClick(popup,'Preview every banner');
     assert.equal(await popup.locator('.notice').count(),0);
-    await popup.getByRole('button',{name:'Preview every banner',exact:true}).click();
+    await menuClick(popup,'Preview every banner');
     await popup.getByRole('button',{name:'Dismiss Bing app notification',exact:true}).waitFor();
-    await popup.getByRole('button',{name:'Preview every banner',exact:true}).click();
+    await menuClick(popup,'Preview every banner');
     const update=await context.newPage();
     await update.addInitScript(()=>{window.__diskVersion='6.99.1';const original=window.fetch.bind(window);window.fetch=(input,options)=>String(input).endsWith('/manifest.json')?Promise.resolve(new Response(JSON.stringify({version:window.__diskVersion}),{status:200})):original(input,options)});
     await update.goto(`chrome-extension://${id}/index.html`);
@@ -250,9 +320,9 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     assert.ok(await streakWidget.locator('[data-state="completed"]').evaluateAll(segments=>segments.every(segment=>segment.textContent.trim()==='')),'Completed green segments have no check text');
     await expect(popup.getByText('Your day',{exact:true})).toHaveCount(0);
     await expect(popup.locator('.today-view time,.today-date')).toHaveCount(0);
-    const customize=popup.getByRole('button',{name:'Customize widgets',exact:true});
-    assert.equal((await customize.textContent()).trim(),'','Customize widgets is an icon-only toolbar button');
-    assert.ok(await customize.locator('svg').count()>0,'Customize widgets retains an icon');
+    await openMenu(popup);
+    assert.ok(await popup.getByRole('menuitemcheckbox',{name:'Customize widgets',exact:true}).locator('svg').count()>0,'Customize widgets keeps its icon in the menu');
+    await popup.keyboard.press('Escape');
     await checkEditing(false);
     await checkBarrier('top',true,'Default solid top backing');
     await checkBarrier('bottom',true,'Default solid bottom backing');
@@ -273,39 +343,36 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await changeGlassBlur(8);
     await popup.reload();
     await checkBlur(popup.locator('[data-widget-id="balance"] .card'),8,'Reopened Today widget');
-    await checkBlur(popup.locator('.topbar'),8,'Reopened header');
-    const dock=await popup.locator('.tabbar').evaluate(element=>{const style=getComputedStyle(element);return{background:style.backgroundColor,filter:style.backdropFilter,shadow:style.boxShadow,height:element.getBoundingClientRect().height}});
-    assert.equal(dock.background,'rgba(0, 0, 0, 0)','Navigation has no content-hiding backing panel');
-    assert.equal(dock.filter,'none','Only the navigation buttons frost the backdrop');
-    assert.equal(dock.shadow,'none','Navigation has no full-width backing shadow');
-    assert.ok(dock.height<=56,'Bottom navigation is more compact');
+    await checkFlat(popup.locator('.topbar'),'Reopened header');
+    const dock=await popup.locator('.tabbar').evaluate(element=>{const style=getComputedStyle(element);return{filter:style.backdropFilter,position:style.position,height:element.getBoundingClientRect().height}});
+    assert.equal(dock.filter,'none','The dock does not frost the backdrop');
+    assert.equal(dock.position,'relative','The dock sits in the layout flow');
+    assert.equal(dock.height,66,'The dock is 66px high (--dock-h)');
     const originalGeometry=await chromeGeometry();
-    const originalPaint=await chromePaint();
     await popupBackgrounds(false,true);
     await checkBarrier('top',false,'Cleared top backing with bottom backing shown');
     await checkBarrier('bottom',true,'Bottom backing remains shown');
-    assert.deepEqual(await chromePaint(),originalPaint,'Backing switches preserve the floating header and button glass');
     await popup.emulateMedia({contrast:'more'});
     await checkBarrier('top',false,'Contrast preference preserves cleared top backing');
     await checkBarrier('bottom',true,'Contrast preference preserves opaque bottom backing');
-    await checkBlur(popup.locator('.topbar'),0,'Contrast preference simplifies floating header');
-    await checkBlur(popup.locator('.tabbar .tab:not(.active)'),0,'Contrast preference simplifies navigation buttons');
+    await checkFlat(popup.locator('.topbar'),'Contrast preference simplifies floating header');
+    await checkFlat(popup.locator('.tabbar .tab:not(.active)'),'Contrast preference simplifies navigation buttons');
     await popup.emulateMedia({contrast:'no-preference'});
-    await checkBlur(popup.locator('.topbar'),8,'Header blur resumes after contrast preference');
-    await checkBlur(popup.locator('.tabbar .tab:not(.active)'),8,'Button blur resumes after contrast preference');
+    await checkFlat(popup.locator('.topbar'),'Header blur resumes after contrast preference');
+    await checkFlat(popup.locator('.tabbar .tab:not(.active)'),'Button blur resumes after contrast preference');
     assert.deepEqual(await chromeGeometry(),originalGeometry,'Background visibility preserves control and content geometry');
     await popup.getByRole('navigation').getByRole('button',{name:'Activity',exact:true}).click();
-    await expect(popup.getByRole('navigation').getByRole('button',{name:'Activity',exact:true})).toHaveAttribute('aria-current','true');
-    await customize.click();
-    await expect(popup.getByRole('navigation').getByRole('button',{name:'Today',exact:true})).toHaveAttribute('aria-current','true');
+    await expect(popup.getByRole('navigation').getByRole('button',{name:'Activity',exact:true})).toHaveAttribute('aria-current','page');
+    await toggleCustomize();
+    await expect(popup.getByRole('navigation').getByRole('button',{name:'Today',exact:true})).toHaveAttribute('aria-current','page');
     await checkEditing(true);
-    await customize.click();
+    await toggleCustomize();
     await checkEditing(false);
     await popup.reload();
     await checkBarrier('top',false,'Reopened cleared top backing');
     await checkBarrier('bottom',true,'Reopened bottom backing');
-    await checkBlur(popup.locator('.topbar'),8,'Reopened floating header');
-    await checkBlur(popup.locator('.tabbar .tab:not(.active)'),8,'Reopened floating navigation buttons');
+    await checkFlat(popup.locator('.topbar'),'Reopened floating header');
+    await checkFlat(popup.locator('.tabbar .tab:not(.active)'),'Reopened floating navigation buttons');
     await popup.getByRole('button',{name:'Settings',exact:true}).click();
     await expect(popup.getByRole('switch',{name:'Top bar background',exact:true})).toHaveAttribute('aria-checked','false');
     await expect(popup.getByRole('switch',{name:'Bottom bar background',exact:true})).toHaveAttribute('aria-checked','true');
@@ -313,13 +380,11 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await popup.getByRole('button',{name:'Back',exact:true}).click();
     await checkBarrier('top',true,'Independently shown top backing');
     await checkBarrier('bottom',true,'Bottom backing remains shown');
-    assert.deepEqual(await chromePaint(),originalPaint,'Showing both backings preserves floating glass');
     await expect(popup.locator('.today-view')).toHaveCSS('opacity','1');
     await popup.screenshot({path:path.join(output,'bar-backgrounds-visible.png')});
     await popupBackgrounds(true,false);
     await checkBarrier('top',true,'Top backing remains shown');
     await checkBarrier('bottom',false,'Independently cleared bottom backing');
-    assert.deepEqual(await chromePaint(),originalPaint,'Clearing bottom backing preserves floating glass');
     assert.deepEqual(await chromeGeometry(),originalGeometry,'Toggling backgrounds keeps the same layout');
     await checkContentUnderBars();
     const stage=popup.locator('.stage');
@@ -342,12 +407,12 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await popup.waitForFunction(()=>document.querySelector('.stage').scrollTop>0);
     await stage.evaluate(element=>element.blur());
     await expect(popup.locator('.today-view')).toHaveCSS('opacity','1');
-    await customize.click();
+    await toggleCustomize();
     await checkEditing(true);
     await popup.evaluate(()=>window.__keyboardScrollEnd);
     assert.ok(await popup.locator('.today-toolbar').evaluate(element=>{
-      const rect=element.getBoundingClientRect(),app=document.querySelector('.app');
-      const expectedTop=app.getBoundingClientRect().top+parseFloat(getComputedStyle(app).getPropertyValue('--popup-top-clearance'));
+      const rect=element.getBoundingClientRect();
+      const expectedTop=document.querySelector('.stage').getBoundingClientRect().top;
       return Math.abs(rect.top-expectedTop)<=1&&rect.top>=document.querySelector('.topbar').getBoundingClientRect().bottom&&rect.bottom<document.querySelector('.tabbar').getBoundingClientRect().top;
     }),'Editor actions stay visible after native keyboard scrolling completes');
     await popup.screenshot({path:path.join(output,'widget-edit-mode.png')});
@@ -366,7 +431,7 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await popup.locator('[data-widget-id="streaks"].popup-widget--compact').waitFor();
     assert.equal(await popup.locator('[data-widget-id="history"]').count(),0);
     await checkEditing(false);
-    await customize.click();
+    await toggleCustomize();
     await checkEditing(true);
     await popup.getByRole('button',{name:'Add widgets',exact:true}).click();
     const todayChooser=popup.getByRole('dialog',{name:'Today widgets',exact:true});
@@ -383,7 +448,7 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await popup.reload();
     await popup.getByRole('heading',{name:'Make room for what matters'}).waitFor();
     await checkEditing(false);
-    await customize.click();
+    await toggleCustomize();
     await checkEditing(true);
     await popup.getByRole('button',{name:'Reset layout',exact:true}).click();
     await waitLayout(state=>!state.popupWidgetLayout,'Popup default layout not restored');
@@ -434,8 +499,8 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await popup.getByRole('button',{name:'Back',exact:true}).click();
     await checkBarrier('top',false,'Restored cleared top backing');
     await checkBarrier('bottom',true,'Restored bottom backing');
-    await checkBlur(popup.locator('.topbar'),8,'Restored floating header');
-    await checkBlur(popup.locator('.tabbar .tab:not(.active)'),8,'Restored floating navigation buttons');
+    await checkFlat(popup.locator('.topbar'),'Restored floating header');
+    await checkFlat(popup.locator('.tabbar .tab:not(.active)'),'Restored floating navigation buttons');
     const finish=await context.newPage();
     finish.on('pageerror',error=>errors.push(error.message));
     await finish.addInitScript(()=>{const original=window.fetch.bind(window);window.fetch=(input,options)=>String(input).endsWith('/manifest.json')?Promise.resolve(new Response(JSON.stringify({version:'6.99.3'}),{status:200})):original(input,options)});
@@ -556,23 +621,22 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await checkBarrier('bottom',false,'Dashboard clears popup bottom backing');
     await setSwitch(finish,'Top bar background','topBarBackground',true);
     await checkBarrier('top',true,'Dashboard shows popup top backing');
-    await checkBlur(popup.locator('.topbar'),8,'Dashboard setting preserves floating header glass');
-    await checkBlur(popup.locator('.tabbar .tab:not(.active)'),8,'Dashboard setting preserves floating navigation glass');
+    await checkFlat(popup.locator('.topbar'),'Dashboard setting preserves floating header glass');
+    await checkFlat(popup.locator('.tabbar .tab:not(.active)'),'Dashboard setting preserves floating navigation glass');
     await setSwitch(finish,'Top bar background','topBarBackground',false);
     await setSwitch(finish,'Low power mode','lowPowerMode',true);
     await checkBarrier('top',false,'Low power preserves cleared top backing');
     await checkBarrier('bottom',false,'Low power preserves cleared bottom backing');
-    await checkBlur(popup.locator('.topbar'),0,'Low-power floating header');
-    await checkBlur(popup.locator('.tabbar .tab:not(.active)'),0,'Low-power floating navigation buttons');
+    await checkFlat(popup.locator('.topbar'),'Low-power floating header');
+    await checkFlat(popup.locator('.tabbar .tab:not(.active)'),'Low-power floating navigation buttons');
     await setSwitch(finish,'Top bar background','topBarBackground',true);
     await setSwitch(finish,'Bottom bar background','bottomBarBackground',true);
     await checkBarrier('top',true,'Low-power opaque top backing');
     await checkBarrier('bottom',true,'Low-power opaque bottom backing');
     const opaqueSurface=await popup.locator('[data-widget-id="balance"] .card').evaluate(element=>getComputedStyle(element).backgroundColor);
     assert.notEqual(opaqueSurface,'rgba(0, 0, 0, 0)');
-    await expect(popup.locator('.topbar')).toHaveCSS('background-color',opaqueSurface);
-    await expect(popup.locator('.tabbar .tab:not(.active)').first()).toHaveCSS('background-color',opaqueSurface);
-    await expect(popup.locator('.tabbar')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(popup.locator('.tabbar')).toHaveCSS('background-color',opaqueSurface);
+    await expect(popup.locator('.topbar')).toHaveCSS('background-color',await popup.locator('.app').evaluate(app=>{const probe=document.createElement('span');probe.style.backgroundColor='var(--bg)';app.append(probe);const color=getComputedStyle(probe).backgroundColor;probe.remove();return color}));
     await setSwitch(finish,'Bottom bar background','bottomBarBackground',false);
     await checkBarrier('bottom',false,'Low-power bottom backing clears independently');
     await checkBarrier('top',true,'Low-power top backing remains shown');
@@ -580,7 +644,7 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await finish.locator('.cursor-glow--rest').waitFor();
     await checkBlur(finish.locator('.dash-panel'),0,'Low-power dashboard widget');
     await checkBlur(finish.locator('.dash-edit-bar'),0,'Low-power dashboard controls');
-    await checkBlur(popup.locator('.topbar'),0,'Low-power popup header');
+    await checkFlat(popup.locator('.topbar'),'Low-power popup header');
     await worker.evaluate(async()=>{const{settings}=await chrome.storage.sync.get('settings');await chrome.storage.sync.set({settings:{...settings,lowPowerMode:false,theme:'nord'}})});
     await finish.locator('.cursor-dot').waitFor();
     assert.equal(await finish.locator('html').getAttribute('data-theme'),'nord');
@@ -590,6 +654,7 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await finish.locator('.cursor-dot').waitFor();
     await finish.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'))});
     await finish.locator('.cursor-glow--rest').waitFor();
+    await checkRunControl();
     const failure=await context.newPage();
     await failure.addInitScript(()=>{const read=chrome.storage.sync.get.bind(chrome.storage.sync);chrome.storage.sync.get=(...args)=>window.__retryStorage ? read(...args):Promise.reject(new Error('Fixture storage outage'))});
     await failure.goto(`chrome-extension://${id}/index.html`);
@@ -600,8 +665,8 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await failure.locator('.brand-glyph').waitFor();
     assert.equal(await worker.evaluate(async()=>(await chrome.storage.sync.get('settings')).settings.redeemGoalPts),9999);
     await worker.evaluate(()=>chrome.storage.local.set({runState:{v:1,stopEpoch:0,activity:{label:'Fixture busy'},batch:null,routine:null,rightSizeRun:null,captures:{capturing:[],opened:{}}}}));
-    await failure.getByRole('navigation').getByRole('button',{name:'Run',exact:true}).click();
-    await failure.getByRole('button',{name:'Run the routine',exact:true}).click();
+    await menuClick(failure,'Run options');
+    await failure.locator('.stage').getByRole('button',{name:'Run the routine',exact:true}).click();
     await failure.locator('.action-feedback').filter({hasText:'current activity'}).waitFor();
     await failure.getByRole('button',{name:'Dismiss action message'}).click();
     assert.equal(await failure.locator('.action-feedback').count(),0);

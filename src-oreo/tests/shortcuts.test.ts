@@ -33,3 +33,17 @@ test('shortcutsEnabled setting validates as boolean and defaults off for legacy 
   assert.deepEqual(validateSettings({ shortcutsEnabled: true }, DEFAULT_SETTINGS), { shortcutsEnabled: true })
   assert.throws(() => validateSettings({ shortcutsEnabled: 1 }, DEFAULT_SETTINGS, true))
 })
+
+// Alt+Shift+P (Oreo 8.0.0): toggles pause, off with the other shortcuts.
+test('pause command is ignored while shortcuts are off', () => {
+  assert.equal(shouldHandleCommand('pause-routine', { shortcutsEnabled: false }, { batch: {} as never }), null)
+})
+
+test('pause command pauses a running batch or routine and resumes a paused one', () => {
+  const on = { shortcutsEnabled: true }
+  assert.equal(shouldHandleCommand('pause-routine', on, { batch: {} as never, routine: null }), 'PAUSE_ACTIVITY')
+  assert.equal(shouldHandleCommand('pause-routine', on, { batch: null, routine: {} as never }), 'PAUSE_ACTIVITY')
+  assert.equal(shouldHandleCommand('pause-routine', on, { batch: {} as never, pause: { requestedAt: 1 } }), 'RESUME_ACTIVITY')
+  assert.equal(shouldHandleCommand('pause-routine', on, { batch: null, routine: null }), null)
+  assert.equal(shouldHandleCommand('pause-routine', on), null)
+})

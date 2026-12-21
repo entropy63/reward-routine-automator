@@ -1,9 +1,7 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ComponentType, SVGProps } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { getSettings, DEFAULT_SETTINGS } from '../shared/settings.ts'
 import { sendMessage } from '../shared/messages.ts'
-import type { RunState } from '../shared/storage.ts'
 import { slotMissingDefaults } from '../background/pure/orders.ts'
 import { useSettings } from './hooks/useSettings.ts'
 import { useRunState } from './hooks/useRunState.ts'
@@ -15,49 +13,41 @@ import { useMotionEnabled } from './fx/motion-presets.ts'
 import { Background } from './fx/Background.tsx'
 import { Banners } from './components/Banners.tsx'
 import { NotificationCard } from './components/NotificationCard.tsx'
-import { RewardsLink } from './components/RewardsLink.tsx'
 import { Today } from './views/Today.tsx'
 import { Run } from './views/Run.tsx'
 import { BrandMark } from './components/BrandMark.tsx'
+import { TopBar } from './shell/TopBar.tsx'
+import { Dock } from './shell/Dock.tsx'
+import { MoreMenu } from './shell/MoreMenu.tsx'
+import type { MenuItem } from './shell/MoreMenu.tsx'
+import { RunControl } from './shell/RunControl.tsx'
+import { ShellContext } from './shell/ShellContext.tsx'
+import { chipOf } from './shell/run-ui.ts'
+import type { DockTab, DockTabId } from './shell/types.ts'
 import { StorageGate } from './components/StorageGate.tsx'
 import { ViewBoundary } from './components/ViewBoundary.tsx'
 import {
-  ActivityIcon,
   BackIcon,
   BellIcon,
   CheckCircleIcon,
   FlaskIcon,
-  GearIcon,
-  GiftIcon,
-  HomeIcon,
   LayoutDashboardIcon,
   PlayIcon,
   RedoIcon,
   RefreshIcon,
+  RewardsIcon,
   WidgetEditIcon,
 } from './components/icons.tsx'
 
-type Tab = 'today' | 'runNow' | 'redeem' | 'activity'
+type Tab = 'today' | 'redeem' | 'activity'
+// Views that sit over the tab the person came from: Settings (a dock tab) and
+// Run options (reached from the "..." menu or the status chip, no dock tab).
+type Overlay = 'settings' | 'runNow' | null
 const Settings = lazy(() => import('./views/Settings.tsx').then((module) => ({ default: module.Settings })))
 const Redeem = lazy(() => import('./views/Redeem.tsx').then((module) => ({ default: module.Redeem })))
 const Activity = lazy(() => import('./views/Activity.tsx').then((module) => ({ default: module.Activity })))
 
-const TABS: { id: Tab; label: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
-  { id: 'today', label: 'Today', Icon: HomeIcon },
-  { id: 'runNow', label: 'Run', Icon: PlayIcon },
-  { id: 'redeem', label: 'Redeem', Icon: GiftIcon },
-  { id: 'activity', label: 'Activity', Icon: ActivityIcon },
-]
-
-// The status pill's read of "what's running now", from the same run-state doc
-// the Activity view uses.
-function statusOf(rs: RunState): { label: string; live: boolean } {
-  if (rs.pause) return { label: rs.pause.effectiveAt ? 'Paused' : 'Pausing…', live: true }
-  if (rs.batch) return { label: `Searching · ${rs.batch.remaining}`, live: true }
-  if (rs.routine) return { label: 'Routine', live: true }
-  if (rs.activity) return { label: rs.activity.label, live: true }
-  return { label: 'Idle', live: false }
-}
+const TAB_LABELS: Record<Tab, string> = { today: 'Today', redeem: 'Redeem', activity: 'Activity' }
 
 export function App() {
   const { settings, save, loaded, error, retry } = useSettings()
@@ -75,19 +65,8 @@ export function App() {
   useMouseEscape(settings.mouseEscapeEnabled && motionOn)
 
   const [tab, setTab] = useState<Tab>('today')
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [overlay, setOverlay] = useState<Overlay>(null)
   const [widgetEditing, setWidgetEditing] = useState(false)
-  const headerRef = useRef<HTMLElement>(null)
-  useLayoutEffect(() => {
-    const header = headerRef.current
-    if (!header || !loaded) return
-    const app = header.closest<HTMLElement>('.app')
-    const measure = () => app?.style.setProperty('--popup-top-clearance', `${Math.ceil(header.getBoundingClientRect().height) + 24}px`)
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(header)
-    return () => observer.disconnect()
-  }, [loaded])
   // The Developer Option "preview every banner": local state only — the sample
   // payloads live in the component (src-donut's testNotificationsBtn was DOM-only
   // the same way), so the preview vanishes on the next popup open.
@@ -105,22 +84,32 @@ export function App() {
     }).catch(() => {})
   }, [])
 
-  const status = statusOf(runState)
+  const chip = chipOf(runState, commandError)
   // One height for every tab (the frame never resizes on tab switches — the
   // stage scrolls); the popupHeight setting (240–600) overrides the 560
   // default, and anything else falls back to it.
   const height = settings.popupHeight >= 240 && settings.popupHeight <= 600 ? settings.popupHeight : 560
 
-  // The tabbar follows the layout editor: the saved sectionOrder (normalized
-  // the same way the routine normalizes its step order), minus the tabs the
-  // user hid. If today's own tab is ever hidden or the current tab goes away,
-  // fall back to the first visible one so the stage is never empty.
+  // The dock follows the layout editor: the saved sectionOrder (normalized the
+  // same way the routine normalizes its step order), minus the tabs the user
+  // hid. 'runNow' is no longer a tab: the old value is ignored (kept in saved
+  // settings for backup compatibility). If today's own tab is ever hidden or
+  // the current tab goes away, fall back to the first visible one so the stage
+  // is never empty. Settings is always the last dock slot.
   const visibleTabs = slotMissingDefaults(settings.sectionOrder, DEFAULT_SETTINGS.sectionOrder).filter(
-    (id) => !settings.hiddenSections.includes(id),
+    (id) => id in TAB_LABELS && !settings.hiddenSections.includes(id),
   ) as Tab[]
-  // The toolbar can open the board editor even when Today is hidden from the
+  // The menu can open the board editor even when Today is hidden from the
   // navigation. Closing the editor restores the saved tab visibility.
-  const activeTab = widgetEditing && !settingsOpen ? 'today' : visibleTabs.includes(tab) ? tab : visibleTabs[0] || 'today'
+  const activeTab: Tab = widgetEditing && !overlay ? 'today' : visibleTabs.includes(tab) ? tab : visibleTabs[0] || 'today'
+  const dockTabs: DockTab[] = [...visibleTabs.map((id) => ({ id, label: TAB_LABELS[id] })), { id: 'settings', label: 'Settings' }]
+  const dockActive: DockTabId | null = overlay === 'settings' ? 'settings' : overlay === 'runNow' ? null : activeTab
+
+  const shell = useMemo(() => ({
+    refreshStats: () => { void send({ type: 'REFRESH_STATS' }) },
+    refreshing: busy === 'REFRESH_STATS',
+    openRunOptions: () => { setWidgetEditing(false); setOverlay('runNow') },
+  }), [send, busy])
 
   // Withhold the UI until the stored settings arrive: rendering from the
   // defaults first meant a visible flash when they differ (the glass tint's
@@ -129,152 +118,77 @@ export function App() {
   // frame-height jumps). storage.sync answers in tens of ms warm.
   if (!loaded) return <StorageGate error={error} retry={retry} />
 
+  const toggleEditing = () => {
+    setOverlay(null)
+    setTab('today')
+    setWidgetEditing(activeTab !== 'today' || overlay !== null || !widgetEditing)
+  }
+  const menu: MenuItem[] = [
+    { id: 'rewards', label: 'Open Bing Rewards', href: 'https://rewards.bing.com/dashboard', icon: <RewardsIcon aria-hidden="true" /> },
+    { id: 'run-options', label: 'Run options', onSelect: shell.openRunOptions, icon: <PlayIcon aria-hidden="true" /> },
+    { id: 'customize', label: 'Customize widgets', onSelect: toggleEditing, pressed: widgetEditing, icon: <WidgetEditIcon aria-hidden="true" /> },
+    { id: 'refresh', label: 'Refresh stats', onSelect: shell.refreshStats, icon: <RefreshIcon aria-hidden="true" /> },
+    // Developer Options (gated on the Settings toggle, like the other builds):
+    // the finish-screen opener — the dashboard overlay the routine itself opens
+    // at endRoutine — the once-per-day reset, so the next browser start runs
+    // the startup routine again, the Rewards-API probe, which fetches the JSON
+    // endpoint the dashboard itself loads and logs its shape to the worker
+    // console, and the banner preview, which raises every banner the extension
+    // can show with sample payloads. The launches themselves walk their own gates.
+    ...(settings.developerOptionsEnabled ? [
+      { id: 'dev-done', group: 'Developer tools', label: 'Open the finish screen', onSelect: () => send({ type: 'OPEN_ROUTINE_DONE' }), icon: <CheckCircleIcon aria-hidden="true" /> },
+      { id: 'dev-reset', group: 'Developer tools', label: 'Run the routine again on the next browser start', onSelect: () => send({ type: 'RESET_ROUTINE_DAY' }), icon: <RedoIcon aria-hidden="true" /> },
+      { id: 'dev-probe', group: 'Developer tools', label: 'Probe the Rewards API', onSelect: () => send({ type: 'PROBE_REWARDS_API' }), icon: <FlaskIcon aria-hidden="true" /> },
+      { id: 'dev-banners', group: 'Developer tools', label: 'Preview every banner', onSelect: () => setBannerPreview((v) => !v), pressed: bannerPreview, icon: <BellIcon aria-hidden="true" /> },
+    ] satisfies MenuItem[] : []),
+  ]
+  const title = overlay === 'settings' ? 'Settings' : overlay === 'runNow' ? 'Run options' : 'Oreo'
+
   return (
     <div className="app" style={{ height }} data-low-power={settings.lowPowerMode || undefined} data-motion={motionOn ? 'on' : undefined}
       data-top-bar-background={settings.topBarBackground} data-bottom-bar-background={settings.bottomBarBackground}
       data-widget-editing={widgetEditing}>
       <Background style={settings.background} animate={motionOn} />
 
-      <header className="topbar" ref={headerRef}>
-        <div className="brand">
-          {/* data-no-escape on Back: the way OUT of Settings must stay
-           * clickable while the troll is on, same as the gear that leads in. */}
-          {settingsOpen ? (
-            <button
-              className="icon-btn"
-              onClick={() => setSettingsOpen(false)}
-              aria-label="Back"
-              title="Back"
-              data-no-escape
-            >
-              <BackIcon />
-            </button>
-          ) : (
-            <BrandMark className="brand-glyph" />
-          )}
-          {/* The bar shows just the codename (user request, 2026-09-26: "the
-           * name that shows in the extension popup should be the code name") —
-           * the full "Reward Routine Automator — Oreo" still names the
-           * build everywhere it identifies itself (manifest, tab title, zip). */}
-          <div className="brand-copy"><span className="brand-title">{settingsOpen ? 'Settings' : 'Oreo'}</span>
-            <span className={`status-pill${status.live ? ' status-pill--live' : ''}`} title={status.label}>{status.label}</span>
-          </div>
-        </div>
-        <div className="topbar-actions">
-          <RewardsLink />
+      <TopBar
+        title={title}
+        chip={chip}
+        onChip={shell.openRunOptions}
+        lead={overlay ? (
+          /* data-no-escape on Back: the way OUT of Settings must stay
+           * clickable while the troll is on, same as the Settings tab that leads in. */
+          <button className="icon-btn" onClick={() => setOverlay(null)} aria-label="Back" title="Back" data-no-escape>
+            <BackIcon />
+          </button>
+        ) : (
+          <BrandMark className="brand-glyph" />
+        )}
+        actions={<>
           {/* The full-screen dashboard (user request, 2026-09-08): always
            * visible, not dev-gated — it is the extension's analytics surface,
            * the same data the popup shows, at full size. The worker opens it
            * in a foreground tab (OPEN_DASHBOARD). */}
-          <button
-            className="icon-btn"
-            onClick={() => send({ type: 'OPEN_DASHBOARD' })}
-            aria-label="Open the dashboard"
-            title="Open the full-screen dashboard"
-          >
+          <button className="icon-btn" onClick={() => send({ type: 'OPEN_DASHBOARD' })} aria-label="Open the dashboard" title="Open the full-screen dashboard">
             <LayoutDashboardIcon />
           </button>
-          <button
-            className={`icon-btn${busy === 'REFRESH_STATS' ? ' spinning' : ''}`}
-            onClick={() => send({ type: 'REFRESH_STATS' })}
-            aria-label="Refresh stats"
-            title="Refresh stats"
-          >
-            <RefreshIcon />
-          </button>
-          {!settingsOpen && (
-            <button
-              type="button"
-              className={`icon-btn${widgetEditing ? ' icon-btn--on' : ''}`}
-              onClick={() => {
-                setTab('today')
-                setWidgetEditing(activeTab !== 'today' || !widgetEditing)
-              }}
-              aria-label="Customize widgets"
-              aria-pressed={widgetEditing}
-              title="Customize widgets"
-            >
-              <WidgetEditIcon aria-hidden="true" />
-            </button>
-          )}
-          {!settingsOpen && (
-            /* data-no-escape: the gear never dodges — it's the way into
-             * Settings, where the troll feature lives (user request). */
-            <button
-              className="icon-btn"
-              onClick={() => {
-                setWidgetEditing(false)
-                setSettingsOpen(true)
-              }}
-              aria-label="Settings"
-              title="Settings"
-              data-no-escape
-            >
-              <GearIcon />
-            </button>
-          )}
-          {/* Developer Options (gated on the Settings toggle, like the other
-           * builds): the finish-screen opener — the dashboard overlay the
-           * routine itself opens at endRoutine — the once-per-day reset, so
-           * the next browser start runs the startup routine again, the
-           * Rewards-API probe, which fetches the JSON endpoint the dashboard
-           * itself loads and logs its shape to the worker console, and the
-           * banner preview, which raises every banner the extension can show
-           * with sample payloads. The launches themselves walk their own
-           * gates. */}
-          {!settingsOpen && settings.developerOptionsEnabled && (
-            <div className="developer-toolbar" role="group" aria-label="Developer tools">
-              <button
-                className="icon-btn"
-                onClick={() => send({ type: 'OPEN_ROUTINE_DONE' })}
-                aria-label="Open the finish screen"
-                title="Open the routine finish screen (preview)"
-              >
-                <CheckCircleIcon />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => send({ type: 'RESET_ROUTINE_DAY' })}
-                aria-label="Run the routine again on the next browser start"
-                title="Run the routine again on the next browser start"
-              >
-                <RedoIcon />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => send({ type: 'PROBE_REWARDS_API' })}
-                aria-label="Probe the Rewards API"
-                title="Fetch the Rewards API the dashboard uses; logs the shape to the service worker console"
-              >
-                <FlaskIcon />
-              </button>
-              <button
-                className={`icon-btn${bannerPreview ? ' icon-btn--on' : ''}`}
-                onClick={() => setBannerPreview((v) => !v)}
-                aria-label="Preview every banner"
-                title="Preview every banner (Developer Option)"
-              >
-                <BellIcon />
-              </button>
-            </div>
-          )}
+          <MoreMenu items={menu} />
+        </>}
+      />
 
-        </div>
-      </header>
-
+      <ShellContext.Provider value={shell}>
       <main className="stage" tabIndex={0} aria-label="Extension content">
         {commandError && <NotificationCard className="action-feedback" urgent onDismiss={clearError} dismissLabel="Dismiss action message">{commandError}</NotificationCard>}
         {/* Compact notices stay independent of the view's width and state. */}
-        {!settingsOpen && <Banners stats={stats} preview={bannerPreview} />}
+        {overlay !== 'settings' && <Banners stats={stats} preview={bannerPreview} />}
         <ViewBoundary><Suspense fallback={<div className="view-loading" role="status">Opening view…</div>}>
         <AnimatePresence mode="wait">
-          {settingsOpen ? (
+          {overlay === 'settings' ? (
             <Settings key="settings" settings={settings} save={save} motionOn={motionOn} />
+          ) : overlay === 'runNow' ? (
+            <Run key="run" settings={settings} save={save} runState={runState} send={send} busy={busy} motionOn={motionOn} />
           ) : activeTab === 'today' ? (
             <Today key="today" settings={settings} stats={stats} history={history} motionOn={motionOn}
               editing={widgetEditing} onEditingChange={setWidgetEditing} />
-          ) : activeTab === 'runNow' ? (
-            <Run key="run" settings={settings} save={save} runState={runState} send={send} busy={busy} motionOn={motionOn} />
           ) : activeTab === 'redeem' ? (
             <Redeem key="redeem" stats={stats} send={send} busy={busy} motionOn={motionOn} />
           ) : (
@@ -283,27 +197,19 @@ export function App() {
         </AnimatePresence>
         </Suspense></ViewBoundary>
       </main>
+      </ShellContext.Provider>
 
-      {!settingsOpen && (
-        <nav className="tabbar">
-          {TABS.filter(({ id }) => visibleTabs.includes(id)).map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              className={`tab${activeTab === id ? ' active' : ''}`}
-              onClick={() => {
-                setWidgetEditing(false)
-                setTab(id)
-              }}
-              aria-current={activeTab === id}
-            >
-              <span className="tab-icon">
-                <Icon />
-              </span>
-              <span className="tab-label">{label}</span>
-            </button>
-          ))}
-        </nav>
-      )}
+      <Dock
+        tabs={dockTabs}
+        active={dockActive}
+        centre={<RunControl runState={runState} send={send} />}
+        onSelect={(id) => {
+          setWidgetEditing(false)
+          if (id === 'settings') return setOverlay('settings')
+          setOverlay(null)
+          setTab(id)
+        }}
+      />
     </div>
   )
 }

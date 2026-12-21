@@ -1,24 +1,33 @@
-// The pause popover above the Run button (WP2). Skeleton: the contract and the
-// markup hooks; the open/close state machine, hover bridge, long-press and
-// Esc handling are WP2's job (see oreo-build-plan-B.md section 2b).
-// Messages already exist: PAUSE_ACTIVITY / RESUME_ACTIVITY (and cancel-pause).
-export type PauseUiState = 'running' | 'pausing' | 'paused' | 'resuming'
+import { StopIcon, PauseIcon, PlayIcon } from '../components/icons.tsx'
+import type { PopoverView } from './run-ui.ts'
 
+// The small pop-up above the Run button (Ali's ask): Pause while running,
+// Cancel pause while pausing, Resume while paused. Pure markup: <RunControl/>
+// owns hover/focus/touch timing. It is always rendered while a run can be
+// paused (so aria-controls resolves) and hidden with [data-open="false"]
+// (visibility:hidden, so it is out of the Tab order until it is open).
 export interface PausePopoverProps {
-  state: PauseUiState
-  onPause: () => void
-  onResume: () => void
-  onCancelPause: () => void
+  id: string
+  view: PopoverView
+  open: boolean
+  onMain: () => void
+  onStop: () => void
 }
 
-export function PausePopover({ state, onPause, onResume, onCancelPause }: PausePopoverProps) {
-  const label = state === 'running' ? 'Pause run' : state === 'pausing' ? 'Cancel pause' : state === 'paused' ? 'Resume run' : 'Checking progress…'
-  const act = state === 'running' ? onPause : state === 'pausing' ? onCancelPause : onResume
+export function PausePopover({ id, view, open, onMain, onStop }: PausePopoverProps) {
+  const Icon = view.state === 'paused' ? PlayIcon : PauseIcon
   return (
-    <div className="pause-pop" role="group" aria-label="Run controls" data-state={state}>
-      <button type="button" className="pause-pop__btn" aria-label={label} disabled={state === 'resuming'} onClick={act}>
-        {label}
+    <div id={id} className="pause-pop" role="group" aria-label="Run controls" data-state={view.state} data-open={open}>
+      <button type="button" className="pause-pop__btn" aria-label={view.label} title={view.hint || undefined} disabled={view.state === 'resuming'} onClick={onMain}>
+        <Icon aria-hidden="true" />
+        <span>{view.state === 'running' ? 'Pause' : view.state === 'paused' ? 'Resume' : view.label}</span>
       </button>
+      {view.stop && (
+        <button type="button" className="pause-pop__btn pause-pop__btn--stop" aria-label="Stop run" onClick={onStop}>
+          <StopIcon aria-hidden="true" />
+          <span>Stop run</span>
+        </button>
+      )}
     </div>
   )
 }
