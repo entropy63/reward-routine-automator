@@ -2,6 +2,22 @@
 
 Moved verbatim from the comments in `manifest.config.ts` (6.12.0). Newest first. Entries keep their original wording; the lines were `// ` comments.
 
+6.12.0: ported the useful logic of Honeycomb 7.0.0 into Gingerbread; the look stays.
+Not yet tested on live Bing.
+- More reliable searches: typing is paced by the background worker (so a covered
+  or hidden window cannot stall it); if Bing has no search box, the results URL
+  is the fallback. Searches are still typed, never URL-first.
+- Smarter automatic mode: learns how many points one search pays on your account
+  and sizes batches by it.
+- Tougher runs: an interrupted routine resumes its unfinished steps, a closed
+  routine window is noticed, and a muted/stale run is cleaned up.
+- Goal estimate: earning rules source by source, streak history, days and runs
+  to go. Settings for goal, streaks and bonuses.
+- Redeem browser: browse the Rewards catalog in the dashboard, see what you can
+  afford, and save a card as your goal. Optional "Sync goal with Bing" (off).
+- Keyboard shortcuts (Alt+Shift+R run, Alt+Shift+X stop): opt-in, off by default.
+- Smooth motion: progress bars and bars animate with transforms, as in Honeycomb.
+
 6.9.10: reward/routine icon and clean completion heading.
 
 6.9.9: bounded search recovery, final credited-progress retries, and normal
