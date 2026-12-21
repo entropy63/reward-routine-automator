@@ -1,0 +1,43 @@
+/* ---------- utilities + keyframes ---------- */
+.muted {
+  color: var(--text-dim);
+}
+.small {
+  font-size: 12px;
+}
+.center {
+  text-align: center;
+}
+.spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* Belt-and-suspenders reduced-motion: the JS gate already stops the backdrop
+ * and skips confetti (the backdrop's own rules live in backgrounds.css), but
+ * kill the CSS-only loops here too when the OS asks. */
+@media (prefers-reduced-motion: reduce) {
+  .runstate--live .runstate-dot,
+  .icon-btn.spinning svg,
+  .spin {
+    animation: none !important;
+  }
+}

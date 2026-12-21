@@ -1,0 +1,22 @@
+/* The popup's stylesheet. Palette + shape come from theme/tokens.css; this file
+ * is structure, layout, and the component looks. Class-based, no bundler-scoped
+ * modules — one small surface, one sheet. The backdrop styles (aurora + the
+ * .bg--* picker variants) live in theme/backgrounds.css, shared with the
+ * worker-opened pages. */
+
+
+.app {
+  position: relative;
+  width: 440px;
+  /* A constant height, not min/max auto-sizing: the popup must not resize
+   * every time the user switches tabs — the stage scrolls instead. The
+   * popupHeight setting (240–600) overrides it inline from App. */
+  height: 560px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: var(--font);
+  -webkit-font-smoothing: antialiased;
+}

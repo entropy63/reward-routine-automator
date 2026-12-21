@@ -1,0 +1,245 @@
+/* ---------- card ---------- */
+.card {
+  position: relative;
+  /* --tile-tint is the glass knob's tint: 'transparent' at blur 0, and a
+   * surface alpha that ramps with the blur above it (useTheme/applyTheme) —
+   * the fallback is the old always-on translucent surface. */
+  background: var(--tile-tint, color-mix(in srgb, var(--surface) 90%, transparent));
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 14px;
+  box-shadow: var(--shadow);
+  /* The glass knob (Settings → Appearance): blur of whatever animates behind
+   * the card. 0px = a plain translucent tile. */
+  backdrop-filter: blur(var(--tile-blur, 10px));
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -2px 0 10px;
+}
+.card-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+/* ---------- Today hero + ring ---------- */
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hero-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.hero-label {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.hero-value {
+  font-size: 40px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.delta {
+  font-size: 12px;
+  font-weight: 650;
+  padding: 1px 7px;
+  border-radius: var(--r-full);
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+.delta--up {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+.delta--down {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 16%, transparent);
+}
+.hero-fresh {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.ring {
+  position: relative;
+  flex: 0 0 auto;
+  width: 136px;
+  height: 136px;
+}
+.ring svg {
+  display: block;
+}
+.ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.ring-value {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ring-label {
+  font-size: 10px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.ring--done .ring-label {
+  color: var(--accent-text);
+}
+
+/* ---------- sparkline + chips ---------- */
+.spark {
+  display: block;
+  width: 100%;
+  height: 46px;
+}
+.spark--empty {
+  font-size: 12px;
+  color: var(--text-faint);
+  padding: 12px 0;
+}
+.chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.chip-value {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip-label {
+  font-size: 10px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.chip--accent .chip-value {
+  color: var(--accent-text);
+}
+/* The streaks read the raw dashboard strings ("Day 4 of 7 · 0/1"), which need
+ * more width than the three-up stat chips — give them two columns. */
+.chips--streaks {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* ---------- goal bar ---------- */
+.goal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.goal-track {
+  height: 10px;
+  border-radius: var(--r-full);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  overflow: hidden;
+}
+.goal-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+.goal-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.goal-nums {
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.goal-eta {
+  font-size: 12px;
+  color: var(--text-dim);
+  text-align: right;
+}
+
+/* ---------- plan preview ---------- */
+.plan {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.plan-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 2px;
+}
+.plan-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.plan-dot.run {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.plan-dot.skip {
+  background: var(--text-faint);
+}
+.plan-label {
+  font-size: 13px;
+  font-weight: 550;
+}
+.plan-row--skip .plan-label {
+  color: var(--text-dim);
+}
+.plan-note {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-dim);
+  text-align: right;
+  max-width: 56%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

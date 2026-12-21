@@ -1,0 +1,127 @@
+/* ======================================================================
+ * Motion pass (6.12.0, worker E) — ported from Honeycomb's motion language,
+ * none of its colours. Rules:
+ *  - ONLY transform/opacity animate (compositor-only, no layout shift).
+ *  - Every bar keeps its box at width:100% and is scaled from --p (0..1).
+ *  - Everything that moves is scoped under [data-motion='on'], which the
+ *    popup and dashboard roots set from (animationsEnabled && !lowPower &&
+ *    !prefers-reduced-motion). Without it the bars simply sit at their
+ *    final scale. The @media block at the end is the belt-and-suspenders.
+ * ====================================================================== */
+.goal-fill,
+.streak-progress-fill,
+.coin-progress-fill,
+.run-bar-fill {
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(var(--p, 0));
+}
+/* Honeycomb's bar curve: a quick start that settles softly. --i staggers
+ * siblings (set inline, or by nth-child below). */
+[data-motion='on'] :is(.goal-fill, .streak-progress-fill, .coin-progress-fill, .run-bar-fill) {
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: bar-grow 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+/* from only: the end frame is whatever --p says, so a later value change
+ * rides the transition above instead of replaying this. */
+@keyframes bar-grow {
+  from { transform: scaleX(0); }
+}
+[data-motion='on'] .coin-card:nth-child(2) .coin-progress-fill { animation-delay: 60ms; }
+[data-motion='on'] .coin-card:nth-child(3) .coin-progress-fill { animation-delay: 120ms; }
+[data-motion='on'] .coin-card:nth-child(4) .coin-progress-fill { animation-delay: 180ms; }
+[data-motion='on'] .coin-card:nth-child(n+5) .coin-progress-fill { animation-delay: 240ms; }
+[data-motion='on'] .streak-card:nth-child(2) .streak-progress-fill { animation-delay: 60ms; }
+[data-motion='on'] .streak-card:nth-child(n+3) .streak-progress-fill { animation-delay: 120ms; }
+
+/* ---------- Run view: batch bar ---------- */
+.run-bar-wrap { display: flex; flex-direction: column; gap: 6px; }
+.run-bar {
+  position: relative;
+  height: 8px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--text) 14%, var(--surface-2));
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.run-bar-fill {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: var(--r-full);
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  overflow: hidden;
+}
+/* The "working" sweep: a soft highlight travelling along the filled part
+ * while the batch runs (the bar only renders during a batch). */
+[data-motion='on'] .run-bar-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, #fff 45%, transparent), transparent);
+  transform: translateX(-100%);
+  animation: bar-sweep 1.6s ease-in-out infinite;
+}
+@keyframes bar-sweep {
+  to { transform: translateX(100%); }
+}
+.run-bar-text { font-size: 11.5px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+/* ---------- Run view: routine step list ---------- */
+.run-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.run-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--line-soft);
+  overflow: hidden;
+  font-size: 13px;
+}
+.run-step:last-child { border-bottom: 0; }
+.run-step-mark {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--text-faint);
+  box-sizing: border-box;
+}
+.run-step-label { flex: 1; min-width: 0; }
+.run-step-state { font-size: 11.5px; color: var(--text-faint); }
+.run-step--done .run-step-mark { background: var(--ok); border-color: var(--ok); }
+.run-step--done .run-step-label { color: var(--text-dim); }
+.run-step--running .run-step-mark { border-color: var(--accent); background: var(--accent); }
+.run-step--running .run-step-state { color: var(--accent-text); font-weight: 600; }
+/* "trace": a short accent line that runs along the foot of the live step. */
+.run-step-trace {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  transform: translateX(-100%);
+}
+[data-motion='on'] .run-step-trace { animation: bar-sweep 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+[data-motion='on'] .run-step { animation: item-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
+[data-motion='on'] .run-step-mark { transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
+[data-motion='on'] .run-step--running .run-step-mark { animation: mark-pulse 1.6s ease-in-out infinite; }
+@keyframes item-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes mark-pulse {
+  50% { transform: scale(1.35); }
+}
+/* New activity-log rows ease in instead of popping. */
+[data-motion='on'] .log-row { animation: item-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .goal-fill, .streak-progress-fill, .coin-progress-fill, .run-bar-fill,
+  .run-bar-fill::after, .run-step, .run-step-trace, .run-step-mark, .log-row {
+    animation: none !important;
+    transition: none !important;
+  }
+}
