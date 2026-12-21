@@ -45,7 +45,7 @@
 .daybars__plot { display: flex; align-items: stretch; gap: 3px; height: 78px; }
 .daybar { flex: 1 1 0; min-width: 0; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--accent-text) 55%, var(--surface-2)); transform-origin: bottom; transform: scaleY(var(--h, 0.03)); }
 .daybar--zero { background: color-mix(in srgb, var(--text) 24%, var(--surface-2)); }
-.daybar--last { background: linear-gradient(to top, var(--accent), var(--accent-2)); }
+.daybar--last { background: linear-gradient(to top, var(--grad-from), var(--grad-to)); }
 .daybars-empty { margin: 0; font-size: var(--fs-sm); color: var(--text-dim); align-self: center; }
 
 /* ---------- Search ring tile ---------- */
@@ -120,3 +120,27 @@
 .runlog__ok--bad { color: var(--stop); }
 .tile--half .runlog__row { grid-template-columns: minmax(0, 1fr) 14px; }
 .tile--half .runlog__kind { display: none; }
+
+/* ---------- Notices: compact in-flow rows (info/amber, not an error box) ----------
+ * The notice component belongs to WP4; this is CSS-only and scoped to .banners.
+ * 'danger' (the Bing app check-in) is a reminder, so it reads amber like 'warn'.
+ * Red is left for real errors elsewhere. Text stays --text; the tone rides the
+ * icon and the left rule, so contrast does not depend on the tone colour. */
+.banners .notice {
+  --tone: var(--info);
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) 28px; align-items: center; gap: var(--sp-2);
+  width: auto; max-width: none; margin: var(--sp-3) var(--sp-3) var(--sp-1); padding: 4px 4px 4px 10px;
+  border: 1px solid var(--line); border-left: 3px solid var(--tone); border-radius: var(--r-ctl);
+  background: var(--glass-surface); color: var(--text); font-size: var(--fs-sm); font-weight: var(--fw-body);
+}
+.banners .notice--danger, .banners .notice--warn { --tone: var(--warn); }
+.banners .notice--good { --tone: var(--ok); }
+.banners .notice--update { --tone: var(--accent-text); }
+.banners .notice::before {
+  content: ''; width: 16px; height: 16px; background: var(--tone);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 7.5v.01'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 7.5v.01'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.banners .notice-body { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; overflow: hidden; text-overflow: ellipsis; }
+.banners .notice-body .banner-btn { margin-top: 0; }
+.banners .notice-dismiss { color: var(--text-dim); }

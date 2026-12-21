@@ -86,11 +86,22 @@ test('default board: ring + gauge pair up as half tiles; without a goal the ring
   assert.deepEqual(defaultWidgets(true).map(w => `${w.id}:${w.size}`), ['balance:wide', 'search:compact', 'goal:compact', 'streaks:wide', 'plan:wide'])
   assert.equal(defaultWidgets(false).find(w => w.id === 'search')!.size, 'wide')
   assert.ok(!defaultWidgets(true).some(w => w.id === 'history'))
-  assert.deepEqual(normalizeWidgets({ v: 1, items: [{ id: 'search', size: 'compact' }] }), [{ id: 'search', size: 'compact' }])
+  assert.deepEqual(normalizeWidgets({ v: 1, s: 1, items: [{ id: 'search', size: 'compact' }] }), [{ id: 'search', size: 'compact' }])
 })
 
 test('lonelyCompact: an unpaired half tile spans the row', () => {
   const c = (id: string, size: string) => ({ id, size }) as never
   const items = [c('balance', 'wide'), c('search', 'compact'), c('goal', 'compact'), c('history', 'compact'), c('streaks', 'wide')]
   assert.deepEqual(items.map((_, i) => lonelyCompact(items, i)), [false, false, false, true, false])
+})
+
+test('migration: a pre-Oreo layout gets the ring next to the goal once; the s flag stops it; empty boards stay empty', () => {
+  const legacy = { v: 1, items: [{ id: 'balance', size: 'wide' }, { id: 'streaks', size: 'wide' }, { id: 'goal', size: 'wide' }, { id: 'plan', size: 'wide' }] }
+  assert.deepEqual(normalizeWidgets(legacy).map(w => w.id), ['balance', 'streaks', 'search', 'goal', 'plan'])
+  assert.deepEqual(normalizeWidgets({ v: 1, items: [{ id: 'balance', size: 'wide' }, { id: 'goal', size: 'compact' }] }).map(w => `${w.id}:${w.size}`), ['balance:wide', 'search:compact', 'goal:compact'])
+  assert.deepEqual(normalizeWidgets({ v: 1, items: [{ id: 'balance', size: 'wide' }, { id: 'plan', size: 'wide' }] }).map(w => w.id), ['balance', 'search', 'plan'])
+  // flagged = the user has seen it: removing the ring sticks
+  assert.deepEqual(normalizeWidgets({ ...legacy, s: 1 }).map(w => w.id), ['balance', 'streaks', 'goal', 'plan'])
+  assert.deepEqual(normalizeWidgets({ v: 1, items: [] }), [])
+  assert.equal(normalizeWidgets({ v: 1, items: [{ id: 'search', size: 'wide' }] }).length, 1)
 })

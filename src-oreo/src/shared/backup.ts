@@ -50,8 +50,8 @@ function validateData(key: string, value: unknown): void {
     const columns = Array.isArray(value.columns) && value.columns.length <= 12 && value.columns.every((c) => Array.isArray(c) && c.length <= 50 && c.every((v) => shortString(v, 50)))
     if (!modern && !legacy && !columns) throw new Error('Unsupported dashboard layout.')
   } else if (key === 'popupWidgetLayout') {
-    if (!plain(value) || value.v !== 1 || !Array.isArray(value.items) || value.items.length > WIDGETS.length || Object.keys(value).some(key => !['v', 'items'].includes(key)) || value.items.some(item => !plain(item) || Object.keys(item).some(key => !['id', 'size'].includes(key)))) throw new Error('Invalid popup widget layout.')
-    const normalized = normalizeWidgets(value)
+    if (!plain(value) || value.v !== 1 || !Array.isArray(value.items) || value.items.length > WIDGETS.length || (value.s !== undefined && value.s !== 1) || Object.keys(value).some(key => !['v', 'items', 's'].includes(key)) || value.items.some(item => !plain(item) || Object.keys(item).some(key => !['id', 'size'].includes(key)))) throw new Error('Invalid popup widget layout.')
+    const normalized = normalizeWidgets({ ...value, s: 1 }) // s:1 = compare as stored, without the one-time search migration
     const items = value.items as { id?: unknown; size?: unknown }[]
     if (normalized.length !== items.length || normalized.some((item, index) => item.id !== items[index].id || item.size !== items[index].size)) throw new Error('Unsupported popup widget layout.')
   } else if (key === 'dashHiddenWidgets') {

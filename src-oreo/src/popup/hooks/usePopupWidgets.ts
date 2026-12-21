@@ -13,7 +13,7 @@ export function usePopupWidgets(hasGoal: boolean) {
     if (!stored.loaded || stored.error) return
     setDraft(items)
     setSaveError(null)
-    try { await chrome.storage.local.set({ [POPUP_WIDGET_KEY]: { v: 1, items } }) }
+    try { await chrome.storage.local.set({ [POPUP_WIDGET_KEY]: { v: 1, items, s: 1 } }) }
     catch { setSaveError('Could not save this layout. Your account data is unchanged.') }
   }
   async function reset() {

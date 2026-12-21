@@ -10,7 +10,8 @@ export const WIDGETS = [
 export type WidgetId = typeof WIDGETS[number]['id']
 export type WidgetSize = 'compact' | 'wide' | 'detailed'
 export interface PopupWidget { id: WidgetId; size: WidgetSize }
-export interface PopupWidgetLayout { v: 1; items: PopupWidget[] }
+/** `s: 1` = the Search points widget has been offered to this layout (see migrateSearch); saves always write it. */
+export interface PopupWidgetLayout { v: 1; items: PopupWidget[]; s?: 1 }
 
 /**
  * Oreo's default board: Points (wide), then Search ring + Goal gauge as two
@@ -45,7 +46,22 @@ export function normalizeWidgets(raw: unknown, hasGoal = false): PopupWidget[] {
     if (!item || !WIDGETS.some(widget => widget.id === item.id) || result.some(widget => widget.id === item.id)) continue
     result.push({ id: item.id, size: ['compact', 'wide', 'detailed'].includes(item.size) ? item.size : 'wide' })
   }
-  return result
+  return (raw as PopupWidgetLayout).s === 1 ? result : migrateSearch(result)
+}
+
+/**
+ * One-time migration for layouts saved before Oreo (no `s` flag): add the Search
+ * points ring next to the goal (before it), else after Points. An explicit empty
+ * board stays empty. The first save writes `s: 1`, so removing the ring later
+ * is never undone.
+ */
+export function migrateSearch(items: PopupWidget[]): PopupWidget[] {
+  if (items.length === 0 || items.some(item => item.id === 'search')) return items
+  const goal = items.findIndex(item => item.id === 'goal')
+  const balance = items.findIndex(item => item.id === 'balance')
+  const at = goal >= 0 ? goal : balance >= 0 ? balance + 1 : 0
+  const size: WidgetSize = goal >= 0 && items[goal].size === 'compact' ? 'compact' : 'wide'
+  return [...items.slice(0, at), { id: 'search', size }, ...items.slice(at)]
 }
 
 export function resizeWidget(items: PopupWidget[], id: WidgetId, size: WidgetSize): PopupWidget[] {

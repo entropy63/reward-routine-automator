@@ -196,7 +196,7 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await popup.goto(`chrome-extension://${id}/index.html`);
     const noticeNames=['Bing app','restock','sold-out'];
     for (const name of noticeNames) await popup.getByRole('button',{name:`Dismiss ${name} notification`,exact:true}).waitFor();
-    assert.ok(await popup.locator('.notice').evaluateAll(cards=>cards.every(card=>card.getBoundingClientRect().width<=344&&card.scrollWidth<=card.clientWidth)));
+    assert.ok(await popup.locator('.notice').evaluateAll(cards=>cards.every(card=>card.getBoundingClientRect().width<=416&&card.scrollWidth<=card.clientWidth)));
     await popup.screenshot({path:path.join(output,'compact-notifications.png')});
     await checkRewardsLink(popup);
     await popup.getByRole('button',{name:'Dismiss Bing app notification',exact:true}).focus();

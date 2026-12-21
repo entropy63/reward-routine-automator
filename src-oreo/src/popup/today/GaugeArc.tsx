@@ -14,8 +14,8 @@ export function GaugeArc({ value, children }: { value: number; children?: ReactN
       <svg className="gauge-arc" viewBox="0 0 100 54" aria-hidden="true" focusable="false">
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="var(--accent)" />
-            <stop offset="1" stopColor="var(--accent-2)" />
+            <stop offset="0" stopColor="var(--grad-from)" />
+            <stop offset="1" stopColor="var(--grad-to)" />
           </linearGradient>
         </defs>
         <path className="gauge-arc__track" d="M10 48 A40 40 0 0 1 90 48" fill="none" strokeWidth="9" strokeLinecap="round" />
