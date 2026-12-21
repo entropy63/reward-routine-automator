@@ -3,16 +3,24 @@
 8.0.0: Oreo = the Gingerbread 6.12.0 engine under a new look. A separate extension
 (own folder `src-oreo/`, own id, own zip `Reward Routine Automator — Oreo V8.0.0.zip`,
 own updater). Gingerbread stays as it was.
-- Foundation (this entry): navy base, violet-to-cyan accent pair (new default theme
-  "Oreo"; the 8 old themes and all backdrops still work), design tokens for
-  spacing/type/radii, solid tiles by default (Glass blur is optional), bars get a
-  solid backing by default, clearer faint text (4.5:1 or better), one global
-  keyboard focus ring.
+- New look: navy base, violet-to-cyan accents (default theme "Oreo"; the 8 old
+  themes and all backdrops still work), solid tiles, solid bar backings, clearer
+  faint text, one keyboard focus ring.
+- New popup shell: a status chip in the top bar, a "..." menu (Open Bing Rewards,
+  Run options, Customize widgets, Refresh stats, developer tools), and a centre
+  Run/Stop button in the dock with a progress ring. While a run is going, hover the
+  button for a small Pause pop-up; it hides when you move away. Alt+Shift+P pauses
+  and resumes.
+- New Today: balance + 14-day bars, search-points ring, goal gauge, streak rows,
+  live run tile and run log; the points tile has the Updated/Refresh control and a
+  "Set a goal" shortcut.
+- Reworked Redeem, Activity, Run options and Settings screens; the dashboard gets a
+  top bar with the same status chip, solid tiles and the same streak rows.
 - Move your data from Gingerbread: Settings > Export backup there, Restore in
   Oreo (Oreo reads Gingerbread backups). Turn Gingerbread's automation off so two
   builds do not run the routine twice. Shortcuts are set per extension at
   chrome://extensions/shortcuts.
-- Screens are rebuilt in later 8.0.0 work packages; this entry covers the base.
+- Engine unchanged from Gingerbread 6.12.0. Not yet tested on live Bing.
 
 (Entries below are Gingerbread's history, kept as the engine's record.)
 
