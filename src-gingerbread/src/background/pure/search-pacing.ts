@@ -49,19 +49,9 @@ export function fitPlanToBudget(plan: TypingPlan, budgetMs: number): TypingPlan 
   }
 }
 
-export type SearchRoute = 'url' | 'typed'
-
-// The first search of a batch goes straight to the results URL: the tab was
-// just opened (or reset to Bing's home page after a failure), and a cold page
-// is where a typing attempt is most likely to find a half-rendered box. Every
-// later search is typed into the results page's box, like a person would.
-export function chooseSearchRoute(batch: { submitted?: number }): SearchRoute {
-  const submitted = Number(batch.submitted)
-  return Number.isFinite(submitted) && submitted > 0 ? 'typed' : 'url'
-}
-
-// Only 'the page has no box / no way to submit' is rescued by navigating to the
-// results URL. A stop, an expired lease, or a script that threw is not: the
+// Searches are typed (Ali restored typing in 74ea01a after trying a URL-first
+// first search, so URL is NOT the default route). Only 'the page has no box /
+// no way to submit' is rescued by navigating to the results URL. A stop, an expired lease, or a script that threw is not: the
 // run should honour the stop, and the retry machinery owns the rest.
 export function routeAfterTypedFailure(reason: string | undefined): 'url' | 'fail' {
   return reason === 'missing-input' || reason === 'missing-submit' ? 'url' : 'fail'

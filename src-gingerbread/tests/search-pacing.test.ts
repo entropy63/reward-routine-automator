@@ -4,7 +4,6 @@ import {
   typingPlan,
   fitPlanToBudget,
   planTotalMs,
-  chooseSearchRoute,
   routeAfterTypedFailure,
   searchResultsUrl,
   isResultsPageFor,
@@ -46,14 +45,6 @@ test('fitPlanToBudget: shrinks waits so a long query still fits the lease', () =
 test('fitPlanToBudget: a non-positive budget gives zero waits, not negatives', () => {
   const fitted = fitPlanToBudget(typingPlan('ab', fixed(0.5)), -5)
   assert.equal(planTotalMs(fitted), 0)
-})
-
-test('chooseSearchRoute: first search of a batch goes by results URL, later ones are typed', () => {
-  assert.equal(chooseSearchRoute({ submitted: 0 }), 'url')
-  assert.equal(chooseSearchRoute({ submitted: 1 }), 'typed')
-  assert.equal(chooseSearchRoute({ submitted: 7 }), 'typed')
-  assert.equal(chooseSearchRoute({ submitted: undefined }), 'url')
-  assert.equal(chooseSearchRoute({ submitted: -3 }), 'url')
 })
 
 test('routeAfterTypedFailure: a missing box or button falls back to the results URL', () => {
