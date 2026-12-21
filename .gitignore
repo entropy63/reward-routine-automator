@@ -50,6 +50,12 @@ tasks/
 src-gingerbread/node_modules/
 src-gingerbread/dist/
 
+# --- src-oreo (Oreo 8.0.0) follows the same rules as src-gingerbread: source
+# only. Zip name: "Reward Routine Automator — Oreo V<version>.zip". ---
+!src-oreo/**
+src-oreo/node_modules/
+src-oreo/dist/
+
 # --- deepseek-harness is a separate, unrelated project that happens to sit
 # in this working tree; it must never be committed here ---
 deepseek-harness/
