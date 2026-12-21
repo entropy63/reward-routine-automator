@@ -12,7 +12,7 @@ const enums: Record<string, readonly string[]> = {
   background: ['aurora', 'bokeh', 'fireflies', 'swirl', 'glow', 'beams', 'rays', 'spotlight', 'meteors', 'snow', 'rain', 'bubbles', 'waves', 'stars', 'dots', 'grid', 'hex', 'checker', 'stripes', 'mesh', 'ripple', 'orbit', 'retro', 'noise', 'cursor', 'particles', 'parallax', 'constellation', 'none'],
 }
 const MODES = ['auto', 'on', 'off']
-Object.assign(enums, { goalMode: ['number', 'redeem'], streakSearchMode: MODES, streakDailySetMode: MODES, streakEdgeMode: MODES, streakBingAppMode: MODES, streakVisualMode: MODES })
+Object.assign(enums, { streakSearchMode: MODES, streakDailySetMode: MODES, streakEdgeMode: MODES, streakBingAppMode: MODES, streakVisualMode: MODES })
 // Display text for a saved Redeem goal is longer than the usual 100-char string.
 const stringMax: Record<string, number> = { goalRedeemTitle: 300, goalRedeemLabel: 300, goalRedeemHref: 500 }
 const ranges: Record<string, [number, number]> = {

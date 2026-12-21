@@ -184,6 +184,7 @@ chrome.windows.onRemoved.addListener(routineConfirmWindowRemoved)
 chrome.windows.onRemoved.addListener((windowId) => {
   handleRoutineWindowRemoved(windowId, async () => {
     cancelBeats()
+    answerRoutineConfirm(false)
     const historyId = (await readRunState()).routine?.historyId
     await releaseRoutineTabs()
     await stopAllActivity()
