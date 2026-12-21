@@ -10,6 +10,7 @@ import { Segmented } from '../components/Segmented.tsx'
 import { NumberField } from '../components/NumberField.tsx'
 import { CouponsButton } from '../components/CouponsButton.tsx'
 import { StepButtons } from '../components/StepButtons.tsx'
+import { BatchBar, StepList } from '../components/RunProgress.tsx'
 
 export function Run({
   settings,
@@ -38,6 +39,12 @@ export function Run({
         <p className="muted small center">Runs your enabled startup steps, in order, right now.</p>
       </Card>
 
+      {runState.routine && runState.routine.enabledSteps?.length ? (
+        <Card title="Routine progress">
+          <StepList runState={runState} />
+        </Card>
+      ) : null}
+
       <Card title="Routine controls">
         <RoutineTools runState={runState} send={send} />
       </Card>
@@ -47,6 +54,7 @@ export function Run({
             Searching — {runState.batch?.remaining} left
           </div>
         )}
+        {running && <BatchBar runState={runState} />}
         <div className="field">
           <span className="field-label">Batch size</span>
           <Segmented

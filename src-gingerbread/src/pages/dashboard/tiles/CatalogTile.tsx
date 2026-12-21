@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 // The Overwatch coins catalog tile (6.8.0 rewrite): the redeem options as
 // balance-vs-price cards; pressing a card opens that amount's redeem page
 // in the foreground — navigation only, never an automatic Redeem press
@@ -146,7 +147,7 @@ export function CatalogTile({ seat, ...rest }: TileProps) {
                 {pct != null && price != null && available != null && (
                   <>
                     <div className="coin-progress" title={`${formatNumber(available)} of ${formatNumber(price)} pts`}>
-                      <span className="coin-progress-fill" style={{ width: `${pct}%` }} />
+                      <span className="coin-progress-fill" style={{ '--p': pct / 100 } as CSSProperties} />
                     </div>
                     <span className="coin-progress-note">
                       {/* The bar reads in points (user spec, 2026-09-09): 0
