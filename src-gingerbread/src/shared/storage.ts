@@ -241,6 +241,8 @@ export interface RightSizeRun {
   round: number
   pair: [number, number]
   freshAt?: number
+  // 6.12.0: searches this round ran, so the settle step can learn points/search.
+  searches?: number
 }
 
 export interface SkippedStep {
@@ -331,6 +333,8 @@ export const KEYS = {
   activeRun: 'activeRun',
   postponedRoutine: 'postponedRoutine',
   restockNotifiedAt: 'restockNotifiedAt',
+  // 6.12.0: rolling per-search point rates learned from finished batches.
+  pointsPerSearchSamples: 'pointsPerSearchSamples',
 } as const
 
 // ---------- typed storage.local helpers ----------

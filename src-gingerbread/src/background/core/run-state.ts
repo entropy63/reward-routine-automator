@@ -81,6 +81,7 @@ export async function readRunState(): Promise<RunState> {
           round: Number(stored.rightSizeRun.round) || 0,
           pair: [Number(stored.rightSizeRun.pair[0]) || 0, Number(stored.rightSizeRun.pair[1]) || 0],
           ...(Number.isFinite(stored.rightSizeRun.freshAt) ? { freshAt: stored.rightSizeRun.freshAt } : {}),
+          ...(Number.isFinite(stored.rightSizeRun.searches) ? { searches: stored.rightSizeRun.searches } : {}),
         }
       : null
 

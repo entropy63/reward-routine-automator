@@ -18,13 +18,14 @@ import {
 } from '../core/tabs.ts'
 import { setLastTabAction } from '../core/log.ts'
 import { recordRunEvent } from '../core/run-history.ts'
-import { rightSizedCount, judgeSettlement, progressPair, POINTS_PER_SEARCH } from '../pure/verdicts.ts'
+import { rightSizedCount, judgeSettlement, progressPair } from '../pure/verdicts.ts'
 import type { SizedBatch } from '../pure/verdicts.ts'
 import { tickShouldRun } from '../pure/tick-guard.ts'
 import { withDeadline, SEARCH_MAX_ATTEMPTS, SEARCH_ATTEMPT_MS, SEARCH_PAGE_LEASE_MS, nextSearchRunId } from '../pure/search-recovery.ts'
 import { createNormalTab } from '../core/normal-tabs.ts'
 import { awaitedQuery, startQueryPrefetch, recordSubmittedQuery } from '../queries/chain.ts'
 import { performHumanTypedSearchOnBing } from '../injections/typed-search.ts'
+import { rateSample, pushRateSample, learnedPointsPerSearch } from '../pure/search-rate.ts'
 import { KEYS, getLocal, setLocal } from '../../shared/storage.ts'
 import type { Stats } from '../../shared/storage.ts'
 import { refreshStats } from './reads.ts'
@@ -58,6 +59,12 @@ async function pauseSearchSetup(epoch: number): Promise<boolean> {
     state.routine.recovering = true
   })
   return true
+}
+
+// The points-per-search rate this account has shown (median of the last few
+// finished batches), or the fixed 3 until there is enough evidence.
+export async function currentPointsPerSearch(): Promise<number> {
+  return learnedPointsPerSearch(await getLocal<number[]>(KEYS.pointsPerSearchSamples))
 }
 
 export function startSearchBatch(opts: { count?: number; prowl?: boolean; continuation?: boolean } = {}): Promise<void> {
@@ -113,7 +120,7 @@ async function startBatch(opts: { count?: number; prowl?: boolean; continuation?
       freshStats = { ...(await getLocal<Stats>(KEYS.lastStats)),
         at: continuingRun.freshAt, searchPoints: continuingRun.pair.join('/') } as Stats
     }
-    sized = rightSizedCount(freshStats, perBatch)
+    sized = rightSizedCount(freshStats, perBatch, new Date(), await currentPointsPerSearch())
   }
 
   const { count: batchCount, pair, trimmed } = sized
@@ -154,7 +161,7 @@ async function startBatch(opts: { count?: number; prowl?: boolean; continuation?
     state.activity = null
     state.rightSizeRun =
       settings.rightSizeSearchBatch && pair && !opts.prowl
-        ? { round: continuingRun ? continuingRun.round : 1, pair }
+        ? { round: continuingRun ? continuingRun.round : 1, pair, searches: batchCount }
         : null
     state.batch = {
       runId: state.batchSequence,
@@ -432,7 +439,15 @@ async function settleRightSizedRun(runId: number): Promise<'done' | 'stopped' | 
     if (s.batch?.runId === runId) s.rightSizeRun = null
   })
 
-  const decision = judgeSettlement(run, nowPair, RIGHT_SIZE_MAX_ROUNDS, POINTS_PER_SEARCH)
+  // Learn first: a batch that moved the pair without hitting the cap says how
+  // many points one search is worth on this account. Zero movement teaches
+  // nothing (rateSample ignores it) — judgeSettlement turns it into the stop.
+  const sample = rateSample(run.searches ?? 0, run.pair, nowPair)
+  if (sample != null) {
+    const stored = await getLocal<number[]>(KEYS.pointsPerSearchSamples)
+    await setLocal(KEYS.pointsPerSearchSamples, pushRateSample(stored, sample))
+  }
+  const decision = judgeSettlement(run, nowPair, RIGHT_SIZE_MAX_ROUNDS, await currentPointsPerSearch())
   if (decision.note) await setLastTabAction(decision.note, decision.ok ?? null)
   if (decision.verdict !== 'continue') return 'done'
   if (!(await reserveRecoveryActions())) {
