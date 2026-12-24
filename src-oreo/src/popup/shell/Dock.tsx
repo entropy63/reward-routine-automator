@@ -55,7 +55,7 @@ export function Dock({ tabs, active, onSelect, centre }: DockProps) {
         aria-current={tab.id === active ? 'page' : undefined}
         tabIndex={tab.id === tabbable ? 0 : -1}
         onClick={() => onSelect(tab.id)}
-        {...(tab.id === 'settings' ? { 'data-no-escape': true } : {})}
+        data-no-escape
       >
         <span className="tab-icon"><Icon aria-hidden="true" /></span>
         <span className="tab-label">{tab.label}</span>

@@ -1,5 +1,9 @@
 # Oreo changelog
 
+8.0.2:
+- The Settings gear is now a real gear (toothed outline, centre hole) in the popup dock and the dashboard.
+- Popup: Settings no longer has a Back arrow; it shows the Oreo logo and name like the other tabs, and you leave it with the dock tabs. Run options keeps its Back button. Dock tabs stay clickable with Escape the mouse on.
+
 8.0.1: fixes from first use.
 - Tabs: nothing the extension does for you takes focus any more. Stats, claim, daily
   set, keep earning, searches, goal sync, and the finish page all open in background

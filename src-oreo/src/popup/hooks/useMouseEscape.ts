@@ -4,8 +4,8 @@ import { useEffect } from 'react'
 // dodges the cursor — buttons, links, inputs, icons, text, chips, plan rows,
 // the works, in every tab including Settings — and the cards themselves drift
 // a little, carrying their fleeing contents with them. Only three things are
-// sacred, marked [data-no-escape]: the gear that opens Settings (the way in),
-// the Back button (the way out), and the troll's own row in Settings (or it
+// sacred, marked [data-no-escape]: the dock tabs (the way in and out of Settings),
+// the Run options Back button, and the troll's own row in Settings (or it
 // could never be turned off). The backdrop is likewise off the team — it has
 // its own pointer reactions.
 //

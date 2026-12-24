@@ -142,7 +142,7 @@ export function App() {
       { id: 'dev-banners', group: 'Developer tools', label: 'Preview every banner', onSelect: () => setBannerPreview((v) => !v), pressed: bannerPreview, icon: <BellIcon aria-hidden="true" /> },
     ] satisfies MenuItem[] : []),
   ]
-  const title = overlay === 'settings' ? 'Settings' : overlay === 'runNow' ? 'Run options' : 'Oreo'
+  const title = overlay === 'runNow' ? 'Run options' : 'Oreo'
 
   return (
     <div className="app" style={{ height }} data-low-power={settings.lowPowerMode || undefined} data-motion={motionOn ? 'on' : undefined}
@@ -154,9 +154,10 @@ export function App() {
         title={title}
         chip={chip}
         onChip={shell.openRunOptions}
-        lead={overlay ? (
-          /* data-no-escape on Back: the way OUT of Settings must stay
-           * clickable while the troll is on, same as the Settings tab that leads in. */
+        lead={overlay === 'runNow' ? (
+          /* Run options has no dock tab of its own, so Back is its way out
+           * (data-no-escape keeps it clickable while the troll is on). Settings
+           * is left through the dock tabs, which are also data-no-escape. */
           <button className="icon-btn" onClick={() => setOverlay(null)} aria-label="Back" title="Back" data-no-escape>
             <BackIcon />
           </button>
