@@ -1,7 +1,7 @@
 # Oreo changelog
 
 8.1.1: bug hunt. Checked with tests and local copies of the pages, not on live Bing.
-- Redeem: gift cards and card values no longer go missing. Old short lists are read again, a page that loads slowly no longer replaces a fuller list, sold-out cards stay in the list, opening an item waits for a running read, and prices are read after they settle (Arabic pages too).
+- Redeem: several causes of missing gift cards and card values are fixed. Old short lists are read again, a page that loads slowly no longer replaces a fuller list, sold-out cards stay in the list, opening an item waits for a running read, and prices are read after they settle (Arabic pages too).
 - Points: balances under 100 are read, a missed read keeps the last balance, and 1,234 claimed points no longer show as 1.
 - Goal estimate: a streak finished today is not counted twice, and days without a read count in the daily average.
 - Schedule: a time inside quiet hours now runs when they end, and switching the schedule on no longer starts the routine at once.
