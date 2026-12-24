@@ -1,5 +1,13 @@
 # Oreo changelog
 
+8.2.0: automatic work runs in its own window.
+- Stats, daily set, Keep earning, image search, searches, claims, coupons, orders, redeem reads and goal sync now open in ONE separate browser window that is created without focus and reused for the whole run. The tab being worked on is the active tab in that window, so Rewards pages render for real instead of waiting in a hidden tab. The window is wide (1100px) so Bing serves its desktop layout, and it opens low, at the bottom-right of your window, with about half of it below your window's edge (below the screen when your window is maximised), so it covers as little as it can.
+- It never takes focus and never raises itself, so the toolbar popup is not closed by it. Pages you ask to see (Dashboard, Bing Rewards, a redeem page, the confirmed Redeem) still open in your own window.
+- The window closes when the work ends, only if Oreo made it and only Oreo's tabs are in it. A tab you drag into it, or a kept pinned tab, makes Oreo leave the window alone. Stop and Pause still leave tabs open as before.
+- Closing the window yourself during a run stops the run, like Stop. If a window cannot be made, Oreo falls back to background tabs in your window as in 8.1.2.
+- The 8.1.2 timer fix for hidden pages stays, for when the window is minimised or covered.
+- Not yet tested on live Bing.
+
 8.1.2: Rewards pages load in background tabs.
 - Search points, streaks, the daily set, Keep earning and claims are found again. Since 8.0.1 the Rewards pages open in background tabs, where Chrome runs no animation frames, and the page waits for one before it shows its content. Oreo now gives a hidden Rewards page that step from a timer. Tabs still open in the background, so the popup stays open.
 
