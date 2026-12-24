@@ -5,6 +5,8 @@ Build 5. React + TypeScript + Vite. Has the one-click updater.
 Source in this branch: `src-gingerbread/` (version **6.12.0**).
 Full feature list: [FEATURES.md](FEATURES.md) (shared README of the whole project, kept as it was).
 
+Older name(s) of this build: [the zoomies](https://github.com/entropy63/reward-routine-automator/tree/release/the-zoomies) (confirmed).
+
 Back to [all codenames](https://github.com/entropy63/reward-routine-automator/tree/main).
 
 ## Releases (newest first)
