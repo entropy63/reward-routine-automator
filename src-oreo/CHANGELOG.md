@@ -5,7 +5,7 @@
 - Scheduled time no longer runs off the right edge (AM/PM was cut off); it wraps under its label when tight.
 - Sliders (Brightness, Glass blur) have a dark-safe track with an accent fill instead of a white end.
 - Accent colours sit in two even rows of four.
-- Less empty space under each card title; the note under "Sync goal with Bing" uses hint size and spacing; more room around "Export diagnostics".
+- Less empty space under each card title; the note under "Sync goal with Bing" uses hint size and spacing; 12px of space above "Export diagnostics" and above the drag lists (Tabs, Steps, Query sources).
 
 8.0.2:
 - The Settings gear is now a real gear (toothed outline, centre hole) in the popup dock and the dashboard.

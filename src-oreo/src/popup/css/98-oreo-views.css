@@ -184,8 +184,10 @@
 /* A section title was followed by a double gap (title margin + first row padding). */
 .view:not(.today-view) .card-head + .set-row { padding-top: 0; }
 /* Export diagnostics: breathing room around the note above it. */
-.backup-diagnostics-note { margin: 16px 0 8px; }
-.backup-diagnostics-note + .btn { margin-bottom: 4px; }
+/* `.view p` (margin 0) outranks a bare class, so these need the .view prefix. */
+.view p.backup-diagnostics-note { margin: var(--sp-4) 0 var(--sp-3); }
+/* A note or small heading directly above a drag list: the same 12px as the other notes. */
+.set-subhead + .reorder-list, p.muted.small + .reorder-list { margin-top: var(--sp-3); }
 .sliderfield input[type='range']:disabled { opacity: 0.45; cursor: default; }
 /* Explanatory paragraphs inside Settings cards (e.g. under "Sync goal with Bing"): hint size and spacing. */
-.view:not(.today-view) .card > p.muted.small { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--text-dim); }
+.view:not(.today-view) .card:has(.set-row) p.muted.small { margin: var(--sp-2) 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--text-dim); }
