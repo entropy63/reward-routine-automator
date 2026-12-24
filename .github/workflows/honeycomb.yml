@@ -2,8 +2,10 @@ name: Honeycomb
 
 on:
   push:
+    branches: ['release/honeycomb']
     paths: ['src-honeycomb/**', '.github/workflows/honeycomb.yml']
   pull_request:
+    branches: ['release/honeycomb']
     paths: ['src-honeycomb/**', '.github/workflows/honeycomb.yml']
 
 jobs:
