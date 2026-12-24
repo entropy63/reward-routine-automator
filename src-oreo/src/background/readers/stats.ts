@@ -430,7 +430,14 @@ async function collectStats(scope: 'full' | 'search', publish: (stats: Stats, ep
     if (found) {
       const collected: Stats = { ...merged, at: Date.now() }
       if (scope === 'full') {
-        await saveReadValue(KEYS.lastStats, collected)
+        // A read that missed the balance keeps the last known one, marked, so the
+        // goal and the Redeem list do not go blank.
+        let saved = collected
+        if (merged.availablePoints == null) {
+          const before = await withDeadline(getLocal<Stats>(KEYS.lastStats), availableMs(5000), 'Stats previous balance')
+          if (before?.availablePoints != null) saved = { ...collected, availablePoints: before.availablePoints, balanceStale: true }
+        }
+        await saveReadValue(KEYS.lastStats, saved)
       } else {
         // Updating one field must not give stale activity/claim evidence a new
         // account-wide timestamp. Search callers receive fresh narrow evidence

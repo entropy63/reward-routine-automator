@@ -22,6 +22,9 @@ export interface CatalogItem {
   // sweepstakes cards carry no sku and are keyed by their full href.
   href: string
   sku: string
+  // When this card was last on a page we read (ms). Lets an incomplete read keep
+  // the cards it missed, without keeping retired ones forever.
+  seenAt?: number
 }
 
 // One selectable value of an item ("50 SAR", "1000 Coins") read off the item
@@ -38,7 +41,23 @@ export interface SkuDetail {
   at: number
   title: string
   values: SkuValue[]
+  // The reader version that wrote this. Older entries can hold one value of
+  // many (the 6.12.0-8.1.0 readers), so they are read again.
+  v?: number
+  // The page showed more value buttons than were read.
+  partial?: boolean
 }
+
+export const DETAIL_VERSION = 2
+// A cached item detail is trusted this long; Refresh bypasses it.
+export const DETAIL_TTL_MS = 30 * 60 * 1000
+
+export function detailFresh(detail: SkuDetail | null | undefined, now: number): boolean {
+  return !!detail && detail.v === DETAIL_VERSION && !detail.partial && now - detail.at < DETAIL_TTL_MS
+}
+
+export const pricedCount = (values: readonly { points: number | null }[] | null | undefined): number =>
+  (values || []).filter((v) => v.points != null).length
 
 export interface RedeemCatalogDoc {
   at: number
@@ -75,9 +94,13 @@ export function skuFromHref(href: unknown): string {
 // "3" — which silently dropped every card that has a "to go" line (6.12.0).
 const NUM = '[\\d\\u0660-\\u0669\\u06f0-\\u06f9][\\d\\u0660-\\u0669\\u06f0-\\u06f9,.\\u066c\\u066b]*'
 const CARD_RE = new RegExp(`^(.*?)\\s*(${NUM})\\s*(?:pts?|points?|نقطة|نقاط)(?![a-z])\\s*(?:(${NUM})\\s*(?:to go|متبقي|المتبقية))?\\s*$`, 'i')
+// The same card with a badge after the price ("... 13,400 pts Out of stock").
+// Tried second, so a clean card never changes how it parses.
+const CARD_LOOSE_RE = new RegExp(CARD_RE.source.replace('\\s*$', '.*$'), 'i')
+const LEADING_BADGE = /^(?:out of stock|sold out|غير متوفر|نفد)\s*/i
 export function parseCardText(raw: unknown): { title: string; points: number; toGo: number | null } | null {
-  const text = String(raw || '').replace(/\s+/g, ' ').trim()
-  const m = CARD_RE.exec(text)
+  const text = String(raw || '').replace(/\s+/g, ' ').trim().replace(LEADING_BADGE, '')
+  const m = CARD_RE.exec(text) || CARD_LOOSE_RE.exec(text)
   if (!m || !m[1].trim()) return null
   const points = parsePtsText(m[2])
   if (points == null) return null
@@ -134,6 +157,20 @@ export function mergeItems(items: CatalogItem[]): CatalogItem[] {
     })
   }
   return [...out.values()]
+}
+
+// A hidden tab can stop filling a lazy list early. Such a read adds to the
+// stored list instead of replacing it; a card not seen for 14 days is dropped.
+export const CATALOG_KEEP_MS = 14 * 24 * 60 * 60 * 1000
+export function keepMissed(read: CatalogItem[], prev: RedeemCatalogDoc, incomplete: boolean, now: number): CatalogItem[] {
+  const out = read.map((i) => ({ ...i, seenAt: now }))
+  if (!incomplete) return out
+  const have = new Set(read.map(keyOf))
+  for (const item of prev.items) {
+    const seenAt = item.seenAt ?? prev.at
+    if (!have.has(keyOf(item)) && now - seenAt < CATALOG_KEEP_MS) out.push({ ...item, seenAt })
+  }
+  return out
 }
 
 // ---------- affordability ----------

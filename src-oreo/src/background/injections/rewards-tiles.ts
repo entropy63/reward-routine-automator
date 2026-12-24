@@ -477,8 +477,8 @@ export function claimDashboardPoints(timeoutMs: number, lease?: { stopEpoch: num
     function pointsIn(card) {
       const para = card.querySelector("p.text-pageHeader");
       const source = para ? textOf(para) : textOf(card);
-      const match = source.match(/\d+/);
-      return match ? Number(match[0]) : null;
+      const match = source.match(/\d[\d,]*/);
+      return match ? Number(match[0].replace(/,/g, "")) : null;
     }
 
     // Step 1: the tile. It does not render at all when nothing is pending, so

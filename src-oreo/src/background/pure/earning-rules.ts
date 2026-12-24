@@ -63,7 +63,7 @@ export function parsePerk(text: string | null | undefined, kind: 'levelUp' | 'de
   const label = kind === 'levelUp' ? /level\s*up\s+bonus/i : /default\s+search\s+bonus/i
   const m = label.exec(text)
   if (!m) return null
-  const after = /^\D{0,12}(\d[\d,]*)(?!\s*\/)/.exec(text.slice(m.index + m[0].length))
+  const after = /^\D{0,12}(\d[\d,]*)(?![\d,]|\s*\/)/.exec(text.slice(m.index + m[0].length))
   return after ? num(after[1]) : null
 }
 
@@ -71,7 +71,7 @@ export function parsePerk(text: string | null | undefined, kind: 'levelUp' | 'de
 // daily set (it would be a page-wide match), so it is dropped.
 export function parseDailySetPoints(text: string | null | undefined): number | null {
   if (!text) return null
-  const all = Array.from(text.matchAll(/(\d[\d,]*)\s*pts?\b/gi)).map((m) => num(m[1]))
+  const all = Array.from(text.matchAll(/(\d[\d,]*)\s*(?:pts?|Pts?|PTS?)(?![a-z])/g)).map((m) => num(m[1]))
   if (!all.length) return null
   const sum = all.reduce((a, b) => a + b, 0)
   return sum > 0 && sum <= 200 ? sum : null

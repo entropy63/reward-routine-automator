@@ -102,17 +102,30 @@ export function readSkuValues(timeoutMs) {
     const deadline = Date.now() + Math.max(3000, Number(timeoutMs) || 20000);
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const textOf = el => (el.textContent || "").replace(/\s+/g, " ").trim();
+    // Wakes on the next page change, or after ms. Background tabs run timers only
+    // about once a second, which made a long list of values run out of time.
+    const change = ms => new Promise(r => {
+      let t = 0;
+      const seen = new MutationObserver(() => done());
+      const done = () => { seen.disconnect(); clearTimeout(t); r(); };
+      seen.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true });
+      t = setTimeout(done, ms);
+    });
     const REDEEM_BTN = /redeem|استرد|goal|هدف/i;
-    const PTS = /(\d[\d,.\u066c\u066b]*)\s*(?:pts?|points?|نقطة|نقاط)\b/i;
+    // (?![a-z]), not \b: \b never matches after an Arabic word.
+    const PTS = /(\d[\d,.\u066c\u066b]*)\s*(?:pts?|points?|نقطة|نقاط)(?![a-z])/i;
+    const ascii = s => String(s)
+      .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\u06f0-\u06f9]/g, d => String(d.charCodeAt(0) - 0x06f0));
 
     const skuNow = () => ((/\/redeem\/sku\/(\d+)/.exec(location.pathname) || [])[1] || "");
     function pointsNow() {
       const main = document.querySelector("main") || document.body;
       const leaf = Array.from(main.querySelectorAll("p, span, div, h1, h2, h3"))
         .filter(el => !el.children.length)
-        .map(textOf)
-        .find(t => /^\d[\d,.]*\s*(pts?|points?|نقطة|نقاط)$/i.test(t));
-      const t = leaf || ((PTS.exec(main.innerText || "") || [])[0] || "");
+        .map(el => ascii(textOf(el)))
+        .find(t => /^\d[\d,.\u066c\u066b]*\s*(pts?|points?|نقطة|نقاط)$/i.test(t));
+      const t = leaf || ((PTS.exec(ascii(main.innerText || "")) || [])[0] || "");
       const m = PTS.exec(t);
       return m ? Number(m[1].replace(/[^\d]/g, "")) : null;
     }
@@ -167,20 +180,30 @@ export function readSkuValues(timeoutMs) {
         if (Date.now() >= deadline) break;
         const btn = valueButtons().find(b => textOf(b) === label);
         if (!btn) continue;
-        const beforeSku = skuNow();
+        const wasPressed = btn.getAttribute("aria-pressed") === "true";
         const beforePts = pointsNow();
-        if (btn.getAttribute("aria-pressed") !== "true") btn.click();
-        // Wait for the selection to land (sku or price changes); the first,
+        if (!wasPressed) btn.click();
+        // Wait for the selection to land (pressed, then a new price); the first,
         // already-selected value has nothing to wait for.
         const until = Date.now() + 3500;
-        while (Date.now() < until && btn.getAttribute("aria-pressed") !== "true") await sleep(150);
-        while (Date.now() < until && skuNow() === beforeSku && pointsNow() === beforePts && btn !== original) await sleep(150);
+        // Looked up again each time: the page can replace its buttons when one
+        // is selected, and the old node then never reports the change.
+        const pressed = () => {
+          const now = valueButtons().find(b => textOf(b) === label);
+          return !!now && now.getAttribute("aria-pressed") === "true";
+        };
+        while (Date.now() < until && !pressed()) await change(150);
+        // The price can land after the URL, so wait for the price itself. Two
+        // values that really cost the same just use the full wait.
+        if (!wasPressed) {
+          while (Date.now() < until && pointsNow() === beforePts) await change(150);
+        }
         await sleep(350);
         values.push(read(label));
       }
-      if (original && original.getAttribute("aria-pressed") !== "true") {
+      if (original) {
         const back = valueButtons().find(b => textOf(b) === textOf(original));
-        if (back) back.click();
+        if (back && back.getAttribute("aria-pressed") !== "true") back.click();
       }
     }
 
@@ -188,6 +211,8 @@ export function readSkuValues(timeoutMs) {
     resolve({
       title,
       values,
+      // How many values the page offered, so the worker can tell a cut-short read.
+      expected: buttons.length,
       // For the worker's retry decision: did the page announce an option list we never found,
       // and was it rendered in a hidden (background) tab?
       pickerHinted: !buttons.length && WANTS_PICKER.test((main && main.innerText) || ""),
@@ -309,8 +334,10 @@ export function pressRedeemNow(label, expectPts, timeoutMs) {
     function priceOk() {
       if (!expect) return true;
       const main = document.querySelector("main") || document.body;
-      const txt = main.innerText || "";
-      const re = /(\d[\d,.]*)\s*(?:pts?|points?|نقطة|نقاط)\b/gi;
+      const txt = (main.innerText || "")
+        .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+        .replace(/[\u06f0-\u06f9]/g, d => String(d.charCodeAt(0) - 0x06f0));
+      const re = /(\d[\d,.\u066c\u066b]*)\s*(?:pts?|points?|نقطة|نقاط)(?![a-z])/gi;
       let m;
       while ((m = re.exec(txt))) if (Number(m[1].replace(/[^\d]/g, "")) === expect) return true;
       return false;

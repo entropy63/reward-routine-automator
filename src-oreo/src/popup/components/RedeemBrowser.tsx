@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import type { Message, MessageResponse } from '../../shared/messages.ts'
 import type { Stats } from '../../shared/storage.ts'
 import { parsePoints } from '../../background/pure/history.ts'
-import { affordVerdict, searchItems } from '../../background/pure/redeem-catalog.ts'
+import { affordVerdict, detailFresh, searchItems } from '../../background/pure/redeem-catalog.ts'
 import type { CatalogItem, SkuValue } from '../../background/pure/redeem-catalog.ts'
 import { useRedeemCatalog } from '../hooks/useRedeem.ts'
 import { useSettings } from '../hooks/useSettings.ts'
@@ -50,7 +50,11 @@ export function RedeemBrowser({
 
   const [query, setQuery] = useState('')
   const [openHref, setOpenHref] = useState<string | null>(null)
-  const [reading, setReading] = useState(false)
+  // The item being read, so one item's read never blocks or labels another's.
+  const [readingHref, setReadingHref] = useState<string | null>(null)
+  const openRef = useRef<string | null>(null)
+  openRef.current = openHref
+  const reading = openHref != null && readingHref === openHref
   const [confirm, setConfirm] = useState<Confirm>(null)
   // The note under the browser; `error` comes from the reply's `ok: false`,
   // never from the wording.
@@ -63,25 +67,26 @@ export function RedeemBrowser({
   const shown = useMemo(() => searchItems(items, query), [items, query])
 
   const readValues = (item: CatalogItem, refresh: boolean) => {
-    setReading(true)
+    setReadingHref(item.href)
     setNote(refresh ? 'Reading the values again…' : '')
     send({ type: 'READ_REDEEM_ITEM', href: item.href, refresh }).then((r) => {
-      setReading(false)
+      setReadingHref((now) => (now === item.href ? null : now))
+      if (openRef.current !== item.href) return
       setNote(r.ok ? (r.error as string) || '' : (r.error as string) || 'The item could not be read.', !r.ok)
     })
   }
 
-  // Opening an item reads its values once when nothing is cached (the worker
-  // answers from its 30-minute cache otherwise).
+  // Opening an item reads its values when nothing fresh is cached. An old read
+  // stays on screen meanwhile.
   useEffect(() => {
-    if (open && !detail && !reading) readValues(open, false)
+    if (open && !detailFresh(detail, Date.now())) readValues(open, false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openHref])
 
   const rows: Row[] = open
     ? detail && detail.values.length
       ? detail.values.map((v: SkuValue) => ({ label: v.label, points: v.points, available: v.available, href: v.href }))
-      : [{ label: '', points: open.points, available: open.available, href: open.href }]
+      : reading ? [] : [{ label: '', points: open.points, available: open.available, href: open.href }]
     : []
 
   const refreshing = busy === 'REFRESH_REDEEM_CATALOG'
@@ -120,7 +125,7 @@ export function RedeemBrowser({
                 return (
                   <li key={row.label || row.href} className={`rb-value rb-value--${verdict.state}`}>
                     <div className="rb-value-main">
-                      <span className="rb-value-label" dir="auto">{row.label || 'Standard'}</span>
+                      <span className="rb-value-label" dir="auto">{row.label || (detail ? 'Standard' : 'Listed price')}</span>
                       <span className="rb-value-cost">{row.points != null ? `${formatNumber(row.points)} pts` : '—'}</span>
                       <span className={`rb-chip rb-chip--${verdict.state}`}>{verdictText(verdict.state, verdict.needs)}</span>
                     </div>

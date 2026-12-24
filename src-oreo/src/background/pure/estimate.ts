@@ -15,6 +15,7 @@
 import type { HistoryEntry } from '../../shared/storage.ts'
 import type { Settings } from '../../shared/settings.ts'
 import type { Stats } from '../../shared/storage.ts'
+import { localDayKey } from '../core/day.ts'
 import { parsePoints, trendPerDay } from './history.ts'
 import { parseStarCount, parseStreak } from './streaks.ts'
 import {
@@ -39,6 +40,8 @@ export interface EstimateInput {
   streakCards: Partial<Record<StreakKey, StreakCard | null>>
   streakModes: Record<StreakKey, StreakMode>
   streakHistory: StreakDayRow[]
+  /** Streaks already completed today: their next reward is tomorrow's. */
+  streakDoneToday?: Partial<Record<StreakKey, boolean>>
   /** Stamp star count from the stamp bonus card ("11/12"), when read. */
   stamps: { lit: number; total: number } | null
   /** The dashboard perks, when read. */
@@ -144,7 +147,7 @@ export function estimateGoal(input: EstimateInput): Estimate {
   }
 
   // Streaks. An inactive one stays in the breakdown as a 0 row so the user sees WHY.
-  const streakSources: Array<Source & { card: StreakCard }> = []
+  const streakSources: Array<Source & { card: StreakCard; shift: number }> = []
   for (const key of STREAK_KEYS) {
     const card = input.streakCards[key] ?? null
     const verdict = streakIsActive(key, input.streakModes[key] ?? 'auto', card, input.streakHistory, input.today)
@@ -154,9 +157,10 @@ export function estimateGoal(input: EstimateInput): Estimate {
       }
       continue
     }
-    streakSources.push({ id: `streak.${key}`, label: STREAK_LABEL[key], card, tag: card.guessed ? 'guessed' : 'read',
+    const shift = input.streakDoneToday?.[key] ? 1 : 0
+    streakSources.push({ id: `streak.${key}`, label: STREAK_LABEL[key], card, shift, tag: card.guessed ? 'guessed' : 'read',
       note: `day ${card.day}/${card.of}: ${card.next}/day, ${card.final} on day ${card.of}`,
-      at: (k) => streakReward(card, k).pts })
+      at: (k) => (k > shift ? streakReward(card, k - shift).pts : 0) })
   }
 
   // Monthly bonuses, paid on the 1st (the day AFTER today at the earliest).
@@ -193,7 +197,7 @@ export function estimateGoal(input: EstimateInput): Estimate {
       for (const s of liveStreaks) {
         const v = s.at(k, date) * mul[s.tag]
         if (v) { totals.set(s.id, (totals.get(s.id) ?? 0) + v); got += v }
-        if (streakReward(s.card, k).stamp) {
+        if (k > s.shift && streakReward(s.card, k - s.shift).stamp) {
           usedStamps = true
           if (++stamps >= stampTarget) {
             stamps -= stampTarget
@@ -264,6 +268,13 @@ export function estimateFromState(state: {
   const goal = effectiveGoal(settings)
   const available = parsePoints(stats?.availablePoints)
   const ds = parseStreak(stats?.activities?.dailySet)
+  const doneToday = (value: string | null | undefined): boolean => {
+    const s = parseStreak(value)
+    return !!s && s.done != null && s.total != null && s.total > 0 && s.done >= s.total
+  }
+  // Only a read from today says anything about today.
+  const current = stats?.at != null && localDayKey(new Date(stats.at)) === today
+  const acts = current ? stats?.activities : null
   const star = parseStarCount(stats?.stampBonus)
   return estimateGoal({
     balance: available, target: goal.target, today, history,
@@ -277,6 +288,10 @@ export function estimateFromState(state: {
       bingApp: settings.streakBingAppMode, visual: settings.streakVisualMode,
     },
     streakHistory,
+    streakDoneToday: {
+      search: doneToday(acts?.bingSearch), dailySet: doneToday(acts?.dailySet),
+      bingApp: doneToday(acts?.bingApp), visual: doneToday(acts?.visualSearch),
+    },
     stamps: star ? { lit: star.lit, total: star.total } : null,
     perks: stats?.perks ?? null,
     levelUpSetting: settings.bonusLevelUpPts,

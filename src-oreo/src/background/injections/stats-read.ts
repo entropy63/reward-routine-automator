@@ -75,7 +75,7 @@ export function readRewardsStats(timeoutMs: number, waitMode?: string) {
       ).filter(el => /member/i.test(el.getAttribute("alt") || ""));
       for (const medal of medals) {
         const sibling = medal.previousElementSibling;
-        if (sibling && /^\s*\d{1,3}(,\d{3})+\s*$|^\s*\d{3,6}\s*$/.test(textOf(sibling))) {
+        if (sibling && /^\s*\d{1,3}(,\d{3})+\s*$|^\s*[1-9]\d{0,5}\s*$/.test(textOf(sibling))) {
           return textOf(sibling).trim();
         }
       }

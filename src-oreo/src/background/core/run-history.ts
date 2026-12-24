@@ -22,7 +22,7 @@ export function startRunRecord(source: string, steps: string[], stats?: Stats): 
   return serialized(async () => {
     if (!healthy) return ''
     const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9)
-    const beforePoints = parsePoints(stats?.availablePoints)
+    const beforePoints = stats?.balanceStale ? null : parsePoints(stats?.availablePoints)
     const record: RunRecord = { id, source, startedAt: Date.now(), status: 'running', steps, events: [],
       ...(beforePoints != null ? { beforePoints } : {}) }
     await chrome.storage.local.set({ [KEYS.activeRun]: record })
@@ -48,7 +48,7 @@ export function finishRunRecord(id: string | undefined, status: Exclude<RunOutco
     if (!healthy || current?.id !== id) return
     const previous = await getLocal<RunRecord[]>(KEYS.runHistory)
     if (!healthy) return
-    const afterPoints = parsePoints(stats?.availablePoints)
+    const afterPoints = stats?.balanceStale ? null : parsePoints(stats?.availablePoints)
     const finished: RunRecord = { ...current, endedAt: Date.now(), status, detail: detail.slice(0, 240),
       ...(afterPoints != null ? { afterPoints } : {}) }
     await chrome.storage.local.set({ [KEYS.runHistory]: [finished, ...(Array.isArray(previous) ? previous : []).filter(run => run?.id !== id)].slice(0, 30) })

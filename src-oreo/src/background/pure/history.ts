@@ -69,7 +69,9 @@ export function trendPerDay(history: HistoryEntry[] | null | undefined, days: nu
   if (recent.length < 2) return null
 
   const gained = recent[recent.length - 1].last - recent[0].first
-  const intervals = recent.length - 1
+  // Calendar days, not entries: a day without a read still passed.
+  const span = Math.round((Date.parse(recent[recent.length - 1].day) - Date.parse(recent[0].day)) / 86400000)
+  const intervals = span > 0 ? span : recent.length - 1
   const perDay = gained / intervals
   return perDay > 0 ? perDay : null
 }

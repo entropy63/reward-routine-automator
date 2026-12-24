@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { createContext, runInContext } from 'node:vm'
+import { DETAIL_VERSION, detailFresh, keepMissed, pricedCount } from '../src/background/pure/redeem-catalog.ts'
 
 // 6.12.0 live bug: the popup closed whenever a redeem read ran, because the
 // reader's tab was active. Reads must open background tabs and never touch
@@ -25,6 +26,7 @@ function harness(skuResults: any[] = []) {
     setLastRedeemLog: async () => {}, redeemRefusalDetail: () => '',
     buildItem: (c: any) => ({ title: 't', points: 1, toGo: null, category: c.category, available: true, href: c.href, sku: '1' }),
     mergeItems: (x: any[]) => x, goalPatch: () => ({}), goalSig: () => '', goalMatches: () => false,
+    detailFresh, keepMissed, pricedCount, DETAIL_VERSION,
     skuFromHref: (h: string) => (/(\d+)$/.exec(h) || [])[1] || '',
     readCatalogCards: catalogCards, readSkuValues: skuValues, pressRedeemNow: () => {}, pressBingGoalButton: () => {},
     chrome: {
@@ -72,4 +74,49 @@ test('a complete read is not reloaded', async () => {
   const h = harness([three])
   await h.run("readRedeemItem('/redeem/sku/9', true)")
   assert.equal(h.reloads.length, 0)
+})
+
+const val = (n: number, points: number | null = n * 10) => ({ label: `${n} SAR`, points, available: true, href: `/redeem/sku/${n}` })
+
+test('a cut-short item read keeps the fuller stored list', async () => {
+  const cut = () => ({ title: 'Amazon', hidden: true, expected: 8, values: [val(1), val(2)] })
+  const h = harness([cut(), cut()])
+  h.saved.redeemCatalog = { at: 1, items: [], details: { '9': { at: 1, title: 'Amazon', values: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => val(n)) } } }
+  const r = await h.run("readRedeemItem('/redeem/sku/9', true)")
+  assert.equal(h.reloads.length, 1)
+  assert.equal(h.saved.redeemCatalog.details['9'].values.length, 8)
+  assert.equal(r.ok, true)
+  assert.match(r.error, /last read/)
+})
+
+test('a cut-short first read is saved but marked partial, so it is read again', async () => {
+  const cut = () => ({ title: 'Amazon', hidden: true, expected: 8, values: [val(1), val(2)] })
+  const h = harness([cut(), cut()])
+  const r = await h.run("readRedeemItem('/redeem/sku/9', false)")
+  const saved = h.saved.redeemCatalog.details['9']
+  assert.equal(saved.partial, true)
+  assert.equal(detailFresh(saved, Date.now()), false)
+  assert.match(r.error, /did not load/)
+})
+
+test('a retry without prices never replaces a good first read', async () => {
+  const good = { title: 'X', hidden: true, expected: 0, values: [val(5)] }
+  const bad = { title: 'X', hidden: true, expected: 0, values: [val(5, null)] }
+  const h = harness([good, bad])
+  const r = await h.run("readRedeemItem('/redeem/sku/9', false)")
+  assert.equal(r.ok, true)
+  assert.equal(h.saved.redeemCatalog.details['9'].values[0].points, 50)
+})
+
+test('an item read waits for a running redeem read instead of failing', async () => {
+  const h = harness()
+  await h.run("READ_RUN_GUARDS.redeem = true; sleep = async () => { READ_RUN_GUARDS.redeem = false }")
+  const r = await h.run("readRedeemItem('/redeem/sku/9', false)")
+  assert.equal(r.ok, true)
+})
+
+test('two asks for one item share a read', async () => {
+  const h = harness()
+  await h.run("Promise.all([readRedeemItem('/redeem/sku/9', false), readRedeemItem('/redeem/sku/9', false)])")
+  assert.equal(h.created.length, 1)
 })

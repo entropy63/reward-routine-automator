@@ -22,7 +22,7 @@ import { KEYS, getLocal, setLocal } from '../../shared/storage.ts'
 import { withDeadline } from '../pure/search-recovery.ts'
 import { redeemRefusalDetail } from '../pure/redeem-news.ts'
 import {
-  buildItem, mergeItems, goalPatch, goalSig, goalMatches, skuFromHref,
+  buildItem, mergeItems, goalPatch, goalSig, goalMatches, skuFromHref, detailFresh, keepMissed, pricedCount, DETAIL_VERSION,
 } from '../pure/redeem-catalog.ts'
 import type { CatalogItem, RedeemCatalogDoc, SkuDetail, SkuValue } from '../pure/redeem-catalog.ts'
 import { readCatalogCards, readSkuValues, pressRedeemNow, pressBingGoalButton } from '../injections/redeem-catalog-read.ts'
@@ -30,8 +30,10 @@ import { READ_RUN_GUARDS } from './stats.ts'
 
 const BASE = 'https://rewards.bing.com'
 const HYDRATION_MS = 12000
-// A cached item detail is trusted this long; Refresh bypasses it.
-export const DETAIL_TTL_MS = 30 * 60 * 1000
+// One item page: every value is selected in turn, so a long list needs time.
+const ITEM_READ_MS = 28000
+// How long a read waits for another redeem read before it gives up.
+const QUEUE_MS = 110000
 // Used only when the /redeem page shows no Gift cards link.
 const DEFAULT_SHOP_PATH = '/redeem/sa/shop'
 
@@ -54,8 +56,27 @@ async function emptyDoc(): Promise<RedeemCatalogDoc> {
 // worker awake, closes only the tab it opened. The tab is a BACKGROUND tab
 // (active:false): an active tab closes the open popup (Chrome closes an
 // action popup when the active tab changes), and these reads run from it.
+// Another redeem read is running: wait for it instead of failing, unless the
+// user presses Stop meanwhile.
+async function waitForTurn(label: string): Promise<boolean> {
+  holdKeepAlive()
+  try {
+    const epoch = await withDeadline(currentStopEpoch(), 2000, `${label} queue`)
+    const until = Date.now() + QUEUE_MS
+    while (READ_RUN_GUARDS.redeem) {
+      if (Date.now() >= until) { console.warn(`${label}: another redeem read is still running.`); return false }
+      await sleep(400)
+      if ((await withDeadline(currentStopEpoch(), 2000, `${label} queue`)) !== epoch) return false
+    }
+    return true
+  } catch (e) {
+    console.warn(`${label} could not wait its turn:`, e)
+    return false
+  } finally { releaseKeepAlive() }
+}
+
 async function ownedRead<T>(label: string, url: string, body: (tabId: number, live: () => Promise<void>) => Promise<T>): Promise<T | null> {
-  if (READ_RUN_GUARDS.redeem) { console.warn(`${label}: another redeem read is running.`); return null }
+  if (READ_RUN_GUARDS.redeem && !(await waitForTurn(label))) return null
   READ_RUN_GUARDS.redeem = true
   holdKeepAlive()
   const deadline = Date.now() + 100000
@@ -113,6 +134,8 @@ export function refreshRedeemCatalog(): Promise<void> {
 async function collectCatalog(): Promise<void> {
   await ownedRead('Redeem catalog', `${BASE}/redeem`, async (tabId, live) => {
     const all: CatalogItem[] = []
+    let hidden = false
+    let unread = 0
     // Returns the cards read (only kept when keep is true) and the section links.
     const read = async (keep: boolean): Promise<{ href: string; kind: string }[]> => {
       await live()
@@ -124,10 +147,11 @@ async function collectCatalog(): Promise<void> {
         for (const card of (result && result.cards) || []) {
           const item = buildItem({ ...card, category: 'shop' })
           if (item) all.push(item)
+          else if (skuFromHref(card.href)) unread++
         }
         if (!(result && result.cards && result.cards.length)) console.warn('Redeem catalog: no cards on the gift-card page.', result && result.dump)
       }
-      if (keep && result && (result as { hidden?: boolean }).hidden) console.warn('Redeem catalog: read in a hidden tab.', all.length, 'cards')
+      if (keep && result && (result as { hidden?: boolean }).hidden) hidden = true
       return (result && result.sections) || []
     }
 
@@ -148,31 +172,49 @@ async function collectCatalog(): Promise<void> {
       return
     }
     const prev = await emptyDoc()
-    await setLocal(KEYS.redeemCatalog, { at: Date.now(), items, details: prev.details || {} })
-    await setLastRedeemLog(`Read ${items.length} catalog item(s) from the gift-card page.`, true)
+    const incomplete = hidden && items.length < prev.items.length
+    const now = Date.now()
+    const list = keepMissed(items, prev, incomplete, now)
+    await setLocal(KEYS.redeemCatalog, { at: now, items: list, details: prev.details || {} })
+    const kept = list.length - items.length
+    await setLastRedeemLog(`Read ${items.length} catalog item(s) from the gift-card page.${kept ? ` The page loaded fewer than before, so ${kept} from earlier reads were kept.` : ''}${unread ? ` ${unread} card(s) could not be understood.` : ''}`, true)
   })
 }
 
 // ---------- item detail read ----------
 
-export async function readRedeemItem(href: string, refresh = false): Promise<{ ok: boolean; detail?: SkuDetail; cached?: boolean; error?: string }> {
+type ItemRead = { ok: boolean; detail?: SkuDetail; cached?: boolean; error?: string }
+type PageRead = { title?: string; values?: { label: string; points: number | null; available: boolean; href: string }[]; expected?: number; dump?: string; pickerHinted?: boolean; hidden?: boolean } | null
+
+// Two asks for the same item share one read.
+const itemInFlight = new Map<string, Promise<ItemRead>>()
+export function readRedeemItem(href: string, refresh = false): Promise<ItemRead> {
+  const running = itemInFlight.get(href)
+  if (running) return running
+  const run = collectItem(href, refresh).finally(() => { if (itemInFlight.get(href) === run) itemInFlight.delete(href) })
+  itemInFlight.set(href, run)
+  return run
+}
+
+async function collectItem(href: string, refresh: boolean): Promise<ItemRead> {
   const url = itemUrl(href)
   if (!url) return { ok: false, error: 'No page to read.' }
   const key = skuFromHref(url) || href
   const doc = await emptyDoc()
   const cached = doc.details[key]
-  if (!refresh && cached && Date.now() - cached.at < DETAIL_TTL_MS) return { ok: true, detail: cached, cached: true }
+  if (!refresh && detailFresh(cached, Date.now())) return { ok: true, detail: cached, cached: true }
 
   const detail = await ownedRead('Redeem item', url, async (tabId, live) => {
     await live()
     const [injection] = await withDeadline(
-      chrome.scripting.executeScript({ target: { tabId }, func: readSkuValues, args: [HYDRATION_MS + 8000] }),
-      HYDRATION_MS + 15000, 'Item reader')
-    let read = (injection && injection.result) as { title?: string; values?: { label: string; points: number | null; available: boolean; href: string }[]; dump?: string; pickerHinted?: boolean; hidden?: boolean } | null
+      chrome.scripting.executeScript({ target: { tabId }, func: readSkuValues, args: [ITEM_READ_MS] }),
+      ITEM_READ_MS + 7000, 'Item reader')
+    let read = (injection && injection.result) as PageRead
+    const short = (r: PageRead): boolean => !!r && pricedCount(r.values) < (r.expected ?? 0)
     // A page that announces "Select an option" but showed no buttons, or a hidden
     // tab that gave a single value, is an incomplete render, not a one-value item:
     // reload once and read again with the full budget (8.0.1).
-    if (read && (read.pickerHinted || (read.hidden && (read.values || []).length <= 1))) {
+    if (read && (read.pickerHinted || (read.hidden && (read.values || []).length <= 1) || short(read))) {
       console.warn('Redeem item: incomplete render (hidden tab or picker not mounted); reloading once.')
       await live()
       await chrome.tabs.reload(tabId)
@@ -180,10 +222,10 @@ export async function readRedeemItem(href: string, refresh = false): Promise<{ o
       await withDeadline(waitForTabComplete(tabId, 15000), 16000, 'Item reload')
       await live()
       const [again] = await withDeadline(
-        chrome.scripting.executeScript({ target: { tabId }, func: readSkuValues, args: [HYDRATION_MS + 8000] }),
-        HYDRATION_MS + 15000, 'Item reader (retry)')
-      const second = (again && again.result) as typeof read
-      if (second && (second.values || []).length >= ((read.values || []).length)) read = second
+        chrome.scripting.executeScript({ target: { tabId }, func: readSkuValues, args: [ITEM_READ_MS] }),
+        ITEM_READ_MS + 7000, 'Item reader (retry)')
+      const second = (again && again.result) as PageRead
+      if (second && pricedCount(second.values) >= pricedCount(read.values)) read = second
     }
     const values: SkuValue[] = ((read && read.values) || []).map((v) => ({ ...v, sku: skuFromHref(v.href) }))
     if (!values.some((v) => v.points != null)) {
@@ -191,16 +233,25 @@ export async function readRedeemItem(href: string, refresh = false): Promise<{ o
       await setLastRedeemLog('The item page showed no price — kept the last read.', false, (read && read.dump) || '')
       return null
     }
-    const next: SkuDetail = { at: Date.now(), title: (read && read.title) || '', values }
     const fresh = await emptyDoc()
+    const stored = fresh.details[key]
+    const partial = short(read) || !!(read && read.pickerHinted)
+    // Never swap a fuller stored list for a read that is known, or likely
+    // (one value from a hidden tab), to be cut short.
+    if (stored && pricedCount(stored.values) > pricedCount(values) && (partial || (read && read.hidden && values.length <= 1))) {
+      await setLastRedeemLog(`Only ${pricedCount(values)} value(s) loaded for ${stored.title || 'the item'} — kept the ${stored.values.length} from the last read.`, false)
+      return null
+    }
+    const next: SkuDetail = { at: Date.now(), v: DETAIL_VERSION, title: (read && read.title) || '', values, ...(partial ? { partial: true } : {}) }
     // Every value's own sku keys the same detail, so opening a sibling value
     // from the list hits the cache too.
     const details = { ...fresh.details, [key]: next }
     for (const v of values) if (v.sku) details[v.sku] = next
     await setLocal(KEYS.redeemCatalog, { ...fresh, details })
-    await setLastRedeemLog(`Read ${values.length} value(s) for ${next.title || 'the item'}.`, true)
+    await setLastRedeemLog(partial ? `Read ${pricedCount(values)} of ${Math.max(read?.expected ?? 0, values.length + 1)} value(s) for ${next.title || 'the item'} — refresh the values to try again.` : `Read ${values.length} value(s) for ${next.title || 'the item'}.`, !partial)
     return next
   })
+  if (detail?.partial) return { ok: true, detail, error: 'Some values did not load. Press Refresh values to try again.' }
   return detail ? { ok: true, detail } : cached ? { ok: true, detail: cached, cached: true, error: 'Refresh failed — showing the last read.' } : { ok: false, error: 'The item page could not be read.' }
 }
 

@@ -34,6 +34,8 @@ export interface KeepEarningCounts {
 export interface Stats {
   at?: number
   availablePoints: string | null
+  /** The last read had no balance; availablePoints is from an earlier one. */
+  balanceStale?: boolean
   readyToClaim: string | null
   dailyStreak: string | null
   stampBonus: string | null
