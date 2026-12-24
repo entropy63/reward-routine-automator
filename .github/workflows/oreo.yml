@@ -2,8 +2,10 @@ name: Oreo checks
 
 on:
   push:
+    branches: ['release/oreo']
     paths: ['src-oreo/**', '.github/workflows/oreo.yml', '.node-version']
   pull_request:
+    branches: ['release/oreo']
     paths: ['src-oreo/**', '.github/workflows/oreo.yml', '.node-version']
   workflow_dispatch:
 
