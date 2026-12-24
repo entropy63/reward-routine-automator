@@ -13,7 +13,7 @@ Releases live on GitHub and are not moved. This list links to them.
 
 | Version | Date | Release | Zip | Source commit | Note |
 |---|---|---|---|---|---|
-| 6.12.0 (pre-release) | 2026-12-21 | [Gingerbread 6.12.0](https://github.com/entropy63/reward-routine-automator/releases/tag/gingerbread-v6.12.0) | [Gingerbread 6.12.0 zip](https://github.com/entropy63/reward-routine-automator/releases/download/gingerbread-v6.12.0/Reward.Routine.Automator.Gingerbread.V6.12.0.zip) | [`28918c6`](https://github.com/entropy63/reward-routine-automator/commit/28918c6) |  |
+| 6.12.0 | 2026-12-21 | [Gingerbread 6.12.0](https://github.com/entropy63/reward-routine-automator/releases/tag/gingerbread-v6.12.0) | [Gingerbread 6.12.0 zip](https://github.com/entropy63/reward-routine-automator/releases/download/gingerbread-v6.12.0/Reward.Routine.Automator.Gingerbread.V6.12.0.zip) | [`28918c6`](https://github.com/entropy63/reward-routine-automator/commit/28918c6) |  |
 | 6.11.0 | 2026-11-04 | [Gingerbread 6.11.0](https://github.com/entropy63/reward-routine-automator/releases/tag/gingerbread-v6.11.0) | [Gingerbread 6.11.0 zip](https://github.com/entropy63/reward-routine-automator/releases/download/gingerbread-v6.11.0/Reward.Routine.Automator.Gingerbread.V6.11.0.zip) | [`98365e7`](https://github.com/entropy63/reward-routine-automator/commit/98365e7) |  |
 | 6.10.1 | 2026-10-29 | [Gingerbread 6.10.1](https://github.com/entropy63/reward-routine-automator/releases/tag/gingerbread-v6.10.1) | [Gingerbread 6.10.1 zip](https://github.com/entropy63/reward-routine-automator/releases/download/gingerbread-v6.10.1/Reward.Routine.Automator.Gingerbread.V6.10.1.zip) | [`e1bed41`](https://github.com/entropy63/reward-routine-automator/commit/e1bed41) |  |
 | 6.10.0 | 2026-10-29 | [Gingerbread 6.10.0](https://github.com/entropy63/reward-routine-automator/releases/tag/gingerbread-v6.10.0) | [Gingerbread 6.10.0 zip](https://github.com/entropy63/reward-routine-automator/releases/download/gingerbread-v6.10.0/Reward.Routine.Automator.Gingerbread.V6.10.0.zip) | [`9be141b`](https://github.com/entropy63/reward-routine-automator/commit/9be141b) |  |
@@ -33,7 +33,5 @@ check it out. `zip only` means no commit of its own exists: the old release tags
 point to one commit (`4658e3d`, 2026-09-23), so for those the zip is the only copy
 of that version. Old folder names were `src`, `src2` ... `src5` before the codename
 rename (`be96b32`).
-
-Latest stable release is 6.11.0. 6.12.0 is a pre-release, which the updater skips.
 
 New releases of Gingerbread should target this branch (`release/gingerbread`).
