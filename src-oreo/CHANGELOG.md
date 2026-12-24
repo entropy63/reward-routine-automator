@@ -1,5 +1,8 @@
 # Oreo changelog
 
+8.1.2: Rewards pages load in background tabs.
+- Search points, streaks, the daily set, Keep earning and claims are found again. Since 8.0.1 the Rewards pages open in background tabs, where Chrome runs no animation frames, and the page waits for one before it shows its content. Oreo now gives a hidden Rewards page that step from a timer. Tabs still open in the background, so the popup stays open.
+
 8.1.1: bug hunt. Checked with tests and local copies of the pages, not on live Bing.
 - Redeem: several causes of missing gift cards and card values are fixed. Old short lists are read again, a page that loads slowly no longer replaces a fuller list, sold-out cards stay in the list, opening an item waits for a running read, and prices are read after they settle (Arabic pages too).
 - Points: balances under 100 are read, a missed read keeps the last balance, and 1,234 claimed points no longer show as 1.

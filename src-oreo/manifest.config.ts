@@ -9,7 +9,7 @@ export default defineManifest({
   manifest_version: 3,
   name: 'Reward Routine Automator — Oreo',
   // Version history (6.6.7 → 6.9.10) lives in src-oreo/CHANGELOG.md, newest first.
-  version: '8.1.1',
+  version: '8.1.2',
   description:
     'Automatically perform Bing searches with realistic typing and dynamic intervals, and open daily sets on the Rewards dashboard.',
   // "downloads" is the one permission the fifth build adds (6.3.2): the
@@ -23,6 +23,14 @@ export default defineManifest({
   // ?meowprobe=1 (one regex test) — the routine's own rewards tabs are
   // untouched.
   content_scripts: [
+    // Background tabs get no animation frames, and the Rewards pages need one
+    // to show their content (see the file's header).
+    {
+      matches: ['https://rewards.bing.com/*'],
+      js: ['src/content/hidden-raf.ts'],
+      run_at: 'document_start',
+      world: 'MAIN',
+    },
     {
       matches: ['https://rewards.bing.com/*'],
       js: ['src/content/api-logger.ts'],
