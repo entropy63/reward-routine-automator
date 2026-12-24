@@ -6,18 +6,6 @@
  * !lowPower && !prefers-reduced-motion). Glass blur still works: --tile-tint
  * and --tile-blur come from apply.ts (solid at blur 0). */
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 /* ---------- top bar ---------- */
 .dash-topstatus {
   position: fixed;
@@ -101,7 +89,7 @@
 .dash-controls > .btn--primary:first-child { background: var(--grad-btn); }
 .dash-points-chip__value, .dash-panel .delta--up { font-variant-numeric: tabular-nums; }
 /* Chart max/zero labels: readable size, text token (was 9px faint). */
-.chart-label { font-size: 11px; color: var(--text-dim); background: color-mix(in srgb, var(--surface) 80%, transparent); }
+.chart-label { font-size: 11px; color: var(--text-dim); }
 
 /* ---------- focus (global ring comes from tokens; make sure tiles show it) */
 .dash-panel :is(button, a, select, input, [tabindex]):focus-visible,

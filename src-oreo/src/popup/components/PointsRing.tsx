@@ -41,7 +41,7 @@ export function PointsRing({
           transform={`rotate(-90 ${size / 2} ${size / 2})`} strokeDasharray={circ} strokeDashoffset={circ * (1 - pct)} opacity={pct > 0 ? 1 : 0} />
       </svg>
       <div className="ring-center">
-        <span className="ring-value">{done != null && total != null ? `${done}/${total}` : '—'}</span>
+        <span className={`ring-value${`${done}/${total}`.length >= 7 && done != null && total != null ? ' ring-value--long' : ''}`}>{done != null && total != null ? `${done}/${total}` : '—'}</span>
         {label && <span className="ring-label">{complete ? '✓ complete' : label}</span>}
       </div>
     </div>

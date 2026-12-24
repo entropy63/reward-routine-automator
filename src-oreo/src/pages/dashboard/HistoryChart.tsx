@@ -28,8 +28,10 @@ export function HistoryChart({
   const W = 860
   const H = 240
   const padX = 8
+  // The best day's line and the zero line sit level with their labels, which
+  // have their own column left of the plot.
   const padTop = 12
-  const padBottom = 22
+  const padBottom = 8
   const values = recent.map((e) => Math.max(0, e.last - e.first))
   // Always ≥1 so a flat history doesn't divide by zero.
   const max = Math.max(...values, 1)
@@ -46,11 +48,12 @@ export function HistoryChart({
 
   return (
     <div className="history-chart-wrap">
-      <span className="sr-only">{summary}</span>
       {/* The max label and the zero baseline label are HTML, not SVG text:
        * the SVG stretches to fill (preserveAspectRatio="none"), which would
-       * render SVG glyphs ~2x wide. Fixed slots inside the strip — max at
-       * the top edge, zero at the bottom. */}
+       * render SVG glyphs ~2x wide. Their column is as wide as the widest of
+       * them, so no number ever sits on a bar. The summary is read out from
+       * the SVG's own label; as a second, visually hidden element it showed
+       * up as text across the popup's chart (fixed 8.3.0). */}
       <span className="chart-label chart-label--max">{max.toLocaleString('en-US')}</span>
       <span className="chart-label chart-label--min">0</span>
       <svg

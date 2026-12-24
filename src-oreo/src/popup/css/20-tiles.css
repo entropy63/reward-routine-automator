@@ -102,6 +102,10 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+/* "150/150" would touch the ring. */
+.ring-value.ring-value--long {
+  scale: 0.85;
+}
 .ring-label {
   font-size: 10px;
   color: var(--text-dim);
