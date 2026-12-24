@@ -5,6 +5,8 @@ Build 1. Plain JavaScript, classic service worker, no build step.
 Source in this branch: `src-cupcake/` (version **2.1.18**).
 Full feature list: [FEATURES.md](FEATURES.md) (shared README of the whole project, kept as it was).
 
+Older name(s) of this build: [the meow 2.x](https://github.com/entropy63/reward-routine-automator/tree/release/the-meow) and [the cat](https://github.com/entropy63/reward-routine-automator/tree/release/the-cat) (guess by major version; commit `eb829e2` calls 2.1.17 `the cat`).
+
 Back to [all codenames](https://github.com/entropy63/reward-routine-automator/tree/main).
 
 ## Releases (newest first)
