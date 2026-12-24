@@ -27,9 +27,9 @@ import { stopAllActivity, readRunState, clearDeadActivity } from './core/run-sta
 import { DEFAULT_SETTINGS, getSettings } from '../shared/settings.ts'
 import type { Settings } from '../shared/settings.ts'
 import { cancelBeats, SEARCH_ALARM } from './core/alarms.ts'
-import { recordOpenedTab, clearAllTabs, handleRoutineWindowRemoved, releaseRoutineTabs } from './core/tabs.ts'
+import { recordOpenedTab, clearAllTabs, handleRoutineWindowRemoved, releaseRoutineTabs, runIsLive } from './core/tabs.ts'
 import { setLastTabAction } from './core/log.ts'
-import { openUserTab } from './core/normal-tabs.ts'
+import { openUserTab, noteTabCreated, handleAutomationWindowRemoved } from './core/normal-tabs.ts'
 import { tick, startSearchBatch, resumeSearchBatch } from './routine/search.ts'
 import { ensureProwlScheduled, prowlFire, PROWL_ALARM } from './routine/prowl.ts'
 import {
@@ -183,6 +183,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 // Tab capture: tabs opened while a step is capturing belong to that step.
 chrome.tabs.onCreated.addListener((tab) => {
   if (tab && tab.id != null) {
+    noteTabCreated(tab).catch((e) => console.warn('Automation tab note failed:', e))
     recordOpenedTab(tab).catch((e) => console.warn('Tab capture failed:', e))
   }
 })
@@ -195,16 +196,33 @@ chrome.windows.onRemoved.addListener(routineConfirmWindowRemoved)
 
 // Closing the window a run works in stops the run (6.12.0), the same way the
 // Stop button does; a window the run closed itself is ignored.
+// A routine, a search batch or any single read (stats, claim...) is going on.
+async function workIsGoingOn(): Promise<boolean> {
+  if (await runIsLive()) return true
+  return !!(await readRunState()).activity
+}
+async function stopRunForClosedWindow(): Promise<void> {
+  cancelBeats()
+  answerRoutineConfirm(false)
+  const historyId = (await readRunState()).routine?.historyId
+  await releaseRoutineTabs()
+  await stopAllActivity()
+  void cancelActiveRun(historyId)
+  await chrome.alarms.clear(ROUTINE_RECOVERY_ALARM)
+}
 chrome.windows.onRemoved.addListener((windowId) => {
-  handleRoutineWindowRemoved(windowId, async () => {
-    cancelBeats()
-    answerRoutineConfirm(false)
-    const historyId = (await readRunState()).routine?.historyId
-    await releaseRoutineTabs()
-    await stopAllActivity()
-    void cancelActiveRun(historyId)
-    await chrome.alarms.clear(ROUTINE_RECOVERY_ALARM)
-  }).catch((e) => console.warn('Routine window close handling failed:', e))
+  handleRoutineWindowRemoved(windowId, stopRunForClosedWindow)
+    .catch((e) => console.warn('Routine window close handling failed:', e))
+  // 8.2.0: the user closing the automation window mid-run is a Stop. Closing
+  // it with no run going just forgets it; the next read makes a new one.
+  handleAutomationWindowRemoved(windowId)
+    .then(async (kind) => {
+      if (kind === 'user' && await workIsGoingOn()) {
+        console.log('Automation window was closed: stopping the run.')
+        await stopRunForClosedWindow()
+      }
+    })
+    .catch((e) => console.warn('Automation window close handling failed:', e))
 })
 
 // Persisted work can outlive a worker. Re-arm its watchdog on any wake,

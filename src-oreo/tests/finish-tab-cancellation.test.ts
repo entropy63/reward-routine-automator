@@ -11,6 +11,8 @@ function harness(stopAt?: 'query' | 'get' | 'window-query' | 'window-get') {
   const bing = { id: 10, windowId: 1, url: 'https://www.bing.com/search?q=fixture', pinned: false }
   const dashboard = { id: 20, windowId: 1, url: 'chrome-extension://fixture/dashboard.html' }
   const context = createContext({ console, pickFinishSweep, isDashboardUrl,
+    isAutomationWindow: async () => false, holdAutomationWindow: async () => {}, markAutomationWindowClosing: () => {},
+    releaseAutomationWindow: async () => false, userWindowId: async () => 1,
     currentStopEpoch: async () => epoch,
     getSettings: async () => ({ keepPinnedTabs: true }),
     readRunState: async () => ({ stopEpoch: epoch, batch: null }),

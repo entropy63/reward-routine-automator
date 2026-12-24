@@ -18,7 +18,9 @@ import { holdKeepAlive, releaseKeepAlive } from './keepalive.ts'
 import { sleep } from './delays.ts'
 import { setLastTabAction, STEP_LABEL } from './log.ts'
 import { isDashboardUrl, pickFinishSweep } from '../pure/finish-sweep.ts'
-import { createNormalTab } from './normal-tabs.ts'
+import {
+  createNormalTab, holdAutomationWindow, isAutomationWindow, markAutomationWindowClosing, releaseAutomationWindow, userWindowId,
+} from './normal-tabs.ts'
 import { decideWindowClose, ROUTINE_TAB_HOLD, ROUTINE_TAB_RELEASE } from '../pure/run-resume.ts'
 
 // The capture bookkeeping's id: a startup StepId OR a synthetic one for
@@ -157,7 +159,7 @@ export async function ensureBingTab(existingTabId: number | null, _background = 
 
 // A run is live when a routine or a search batch owns the document. Anything
 // else (a manual read tab, the user's own tabs) is never muted or pinned down.
-async function runIsLive(): Promise<boolean> {
+export async function runIsLive(): Promise<boolean> {
   const state = await readRunState()
   return !!(state.routine || state.batch)
 }
@@ -193,6 +195,9 @@ export async function releaseRoutineTabs(): Promise<void> {
 // helpers call this; only the first window sticks, and only for a live routine.
 export async function noteRoutineWindow(windowId: number | undefined): Promise<void> {
   if (windowId == null) return
+  // The automation window is not "the run's window": Ali closing it is handled
+  // by the entry point (handleAutomationWindowRemoved).
+  if (await isAutomationWindow(windowId)) return
   try {
     const win = await chrome.windows.get(windowId)
     if (win.type !== 'normal') return
@@ -235,6 +240,13 @@ async function keepWindowsAlive(closingIds: number[], windowIds: Iterable<number
     const tabs = await chrome.tabs.query({ windowId })
     if (!(await cleanupEpochMatches(expectedEpoch))) return
     if (tabs.length && tabs.every((tab) => closing.has(tab.id as number))) {
+      // The automation window is Oreo's own. While a run goes on a blank tab
+      // keeps it open for the next step; otherwise it closes with its last tab.
+      if (await isAutomationWindow(windowId)) {
+        if (await runIsLive()) await holdAutomationWindow(windowId).catch(() => {})
+        else markAutomationWindowClosing(windowId)
+        continue
+      }
       // Only the user's own normal windows are worth keeping alive. A window
       // the extension itself created to host one read tab is allowed to close
       // with its tab — keeping it alive would leave a stray blank window
@@ -285,7 +297,18 @@ export async function closeTabs(ids: Array<number | null | undefined>, keepPinne
     return 0
   }
 
+  await releaseWindowIfIdle()
   return closable.length
+}
+
+// Close the automation window when no run is going and only Oreo's tabs are in it.
+async function releaseWindowIfIdle(): Promise<void> {
+  try {
+    const settings = await getSettings()
+    await releaseAutomationWindow(await runIsLive(), settings.keepPinnedTabs)
+  } catch (e) {
+    console.warn('Could not close the automation window:', e)
+  }
 }
 
 // Called when a feature finishes: stop capturing, then decide what happens to
@@ -423,7 +446,11 @@ export async function closeBingRewardsTabs(keepIds: Array<number | null | undefi
     keepPinned: settings.keepPinnedTabs,
     dashboardMatch: dashboardUrl(),
   })
-  if (!doomed.length || !(await cleanupEpochMatches(expectedEpoch))) return 0
+  if (!doomed.length) {
+    await releaseWindowIfIdle()
+    return 0
+  }
+  if (!(await cleanupEpochMatches(expectedEpoch))) return 0
 
   // The hazard closeTabs() already guards against, and the reason it is worth
   // guarding here: removing every tab in a window closes the window with it, so
@@ -448,6 +475,7 @@ export async function closeBingRewardsTabs(keepIds: Array<number | null | undefi
     console.warn('Finish: could not close Bing/Rewards tabs:', e)
     return 0
   }
+  await releaseWindowIfIdle()
   return doomed.length
 }
 
@@ -459,8 +487,8 @@ export async function clearAllTabs(windowId?: number | null): Promise<ClearResul
   let targetWindow = windowId ?? null
   if (targetWindow == null) {
     try {
-      const focused = await chrome.windows.getLastFocused({ windowTypes: ['normal'] })
-      targetWindow = focused?.id ?? null
+      // Never the automation window, even if the user clicked it.
+      targetWindow = (await userWindowId()) ?? null
     } catch (e) {
       console.warn('Clear tabs: could not resolve a window:', e)
     }

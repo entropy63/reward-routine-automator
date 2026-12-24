@@ -67,6 +67,7 @@ function harness(options: { enabled?: string[]; readings?: ReturnType<typeof mak
       },
       runtime: { getURL: (p: string) => `chrome-extension://fixture/${p}` },
     },
+    createBackgroundTab: async (url: string) => { created.push({ url, active: false }); return { id: 80 } },
     localDayKey: () => '2026-10-27',
     getSettings: async () => ({ ...DEFAULT_SETTINGS, tabCloseDelaySec: 0, ...(options.pauseDuringImage ? {
       confirmBeforeRoutine: false, statsStartupEnabled: false, dailySetStartupEnabled: false, keepEarningStartupEnabled: false,

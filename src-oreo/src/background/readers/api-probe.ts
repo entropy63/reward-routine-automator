@@ -26,6 +26,7 @@
 // the repo (same rule as the live-DOM captures). The Activity row carries
 // the headline, so the popup confirms it ran.
 
+import { createNormalTab } from '../core/normal-tabs.ts'
 import { beginActivity, endActivity, currentStopEpoch } from '../core/run-state.ts'
 import { sleep } from '../core/delays.ts'
 import { closeTabs, waitForTabComplete } from '../core/tabs.ts'
@@ -305,7 +306,7 @@ export async function probeRewardsApi(): Promise<void> {
 
   // The tab is never meant to be seen; the Activity row and the saved file
   // are the report.
-  const tab = await chrome.tabs.create({ url: REWARDS_DASHBOARD, pinned: false, active: false })
+  const tab = await createNormalTab(REWARDS_DASHBOARD)
   const tabId = tab.id
 
   try {

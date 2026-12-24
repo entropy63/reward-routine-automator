@@ -11,6 +11,7 @@ import type { Settings, StepId } from '../../shared/settings.ts'
 import { readRunState, updateRunState, currentStopEpoch, consumeRoutine, pauseBoundary, reserveRecoveryActions, claimRoutineResume } from '../core/run-state.ts'
 import { holdKeepAlive, releaseKeepAlive } from '../core/keepalive.ts'
 import { sleep } from '../core/delays.ts'
+import { createBackgroundTab } from '../core/normal-tabs.ts'
 import { closeTabs, closeOtherDashboardTabs, closeBingRewardsTabs } from '../core/tabs.ts'
 import { setLastTabAction, setLastRewards, reportImageSearch } from '../core/log.ts'
 import { KEYS, getLocal, setLocal } from '../../shared/storage.ts'
@@ -804,10 +805,9 @@ async function verifyAndFinishRoutine(): Promise<void> {
     const params = new URLSearchParams()
     if (summary) params.set('q', summary)
     if (skippedQuery) params.set('s', skippedQuery)
-    const finishTab = await chrome.tabs.create({
-      url: `${FINISH_URL}${params.toString() ? `?${params.toString()}` : ''}`,
-      active: false,
-    })
+    // The board Ali is left with: a background tab in HIS window, never the
+    // automation window (which closes when the sweep below ends).
+    const finishTab = await createBackgroundTab(`${FINISH_URL}${params.toString() ? `?${params.toString()}` : ''}`, false)
     finishTabId = finishTab.id ?? null
     if ((await currentStopEpoch()) !== myEpoch) return
     // The finish screen is now the current dashboard; any dashboards left open
