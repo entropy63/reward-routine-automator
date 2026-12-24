@@ -191,3 +191,77 @@
 .sliderfield input[type='range']:disabled { opacity: 0.45; cursor: default; }
 /* Explanatory paragraphs inside Settings cards (e.g. under "Sync goal with Bing"): hint size and spacing. */
 .view:not(.today-view) .card:has(.set-row) p.muted.small { margin: var(--sp-2) 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--text-dim); }
+
+/* ---------- Settings: expandable sections (8.1.0) ---------- */
+.set-section { padding: 0; transition: border-color 0.2s; }
+.view:not(.today-view) .set-section { padding: 0; }
+.set-section--open { border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); }
+.set-section-heading { margin: 0; font: inherit; }
+.set-section-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--sp-3) var(--sp-4);
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.set-section-btn:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.view .set-section-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.set-section-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  font-size: 18px;
+  color: var(--accent-text);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 24%, transparent), color-mix(in srgb, var(--accent-2) 16%, transparent));
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+}
+.set-section-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.set-section-title { font-size: var(--fs-md); font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.set-section-summary { font-size: var(--fs-xs); color: var(--text-dim); line-height: 1.4; overflow-wrap: anywhere; }
+.set-section-chev { flex: 0 0 auto; display: grid; place-items: center; font-size: 18px; color: var(--text-dim); transition: transform 0.2s; }
+.set-section--open .set-section-chev { transform: rotate(180deg); color: var(--accent-text); }
+
+/* The body: a 0fr -> 1fr grid row gives a height animation without measuring.
+ * Closed bodies are inert and visibility:hidden (after the slide), so nothing
+ * inside is tabbable or announced. */
+.set-section-region {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+.set-section--open .set-section-region { grid-template-rows: 1fr; visibility: visible; }
+.set-section-clip { min-height: 0; overflow: hidden; }
+.set-section--open .set-section-clip { overflow: visible; }
+.set-body { padding: 0 var(--sp-4) var(--sp-4); border-top: 1px solid var(--line-soft); min-width: 0; }
+.set-body > :first-child { margin-top: 0; }
+.set-body > .set-subhead:first-child { margin-top: var(--sp-3); }
+.set-body > .set-subhead { margin-top: var(--sp-4); }
+.set-body > .set-subhead:first-child { margin-top: var(--sp-3); }
+.set-body > .set-row:first-child { padding-top: var(--sp-2); }
+.set-body > .set-subhead + .set-row { padding-top: var(--sp-2); }
+.set-body > .set-row:nth-last-child(1) { border-bottom: 0; }
+.set-subhead { font-weight: var(--fw-strong); letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-faint); font-size: var(--fs-2xs); }
+
+/* rows that only matter while their switch is on */
+.set-row--sub { margin-left: var(--sp-3); padding-left: var(--sp-3); border-left: 2px solid color-mix(in srgb, var(--accent) 30%, var(--line)); }
+.set-row--off .set-row-text { opacity: 0.6; }
+.set-row--off .set-control { opacity: 0.6; }
+
+[data-motion='on'] .set-section-region { transition: grid-template-rows 0.28s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s linear 0.28s; }
+[data-motion='on'] .set-section--open .set-section-region { transition: grid-template-rows 0.28s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s; }
+[data-motion='on'] .set-section--open .set-section-clip { transition: overflow 0s 0.28s allow-discrete; }
+[data-motion='on'] .set-section:not(.set-section--open) .set-section-clip { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .set-section-region, .set-section-chev, .set-section { transition: none !important; }
+}

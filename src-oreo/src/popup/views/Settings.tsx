@@ -7,12 +7,15 @@ import { slotMissingDefaults } from '../../background/pure/orders.ts'
 import { parseTimeOfDay, to12Hour, from12Hour, type Meridiem } from '../../background/pure/schedule.ts'
 import { QUERY_SOURCE_LABELS as QUERY_SOURCES, DEFAULT_QUERY_SOURCE_ORDER } from '../../background/queries/metadata.ts'
 import { viewVariants } from '../fx/motion-presets.ts'
-import { Card } from '../components/Card.tsx'
+import { SettingsSection } from '../components/SettingsSection.tsx'
+import { PaletteIcon, ClockIcon, SearchIcon, TabsIcon, TargetIcon, SlidersIcon, ArchiveIcon, WrenchIcon } from '../components/icons.tsx'
 import { Switch } from '../components/Switch.tsx'
 import { Segmented } from '../components/Segmented.tsx'
 import { NumberField } from '../components/NumberField.tsx'
 import { Slider } from '../components/Slider.tsx'
 import { BackupCard } from '../components/BackupCard.tsx'
+import { OPEN_KEY, SECTION_TITLE, parseOpen, serializeOpen, summarize } from './settings-sections.ts'
+import type { SectionId } from './settings-sections.ts'
 
 // The popup's tabs, in the sectionOrder the layout editor arranges.
 const SECTION_LABELS: Record<string, string> = {
@@ -49,15 +52,21 @@ function Row({
   label,
   hint,
   noEscape,
+  sub,
+  off,
   children,
 }: {
   label: string
   hint?: string
   noEscape?: boolean
+  // A row that only matters while its switch is on: indented under it, and
+  // dimmed (still usable) when that switch is off.
+  sub?: boolean
+  off?: boolean
   children: ReactNode
 }) {
   return (
-    <div className="set-row" data-no-escape={noEscape ? '' : undefined}>
+    <div className={`set-row${sub ? ' set-row--sub' : ''}${off ? ' set-row--off' : ''}`} data-no-escape={noEscape ? '' : undefined}>
       <div className="set-row-text">
         <span className="set-label">{label}</span>
         {hint && <span className="set-hint">{hint}</span>}
@@ -87,6 +96,33 @@ export function Settings({
   // they used to be wholesale-exempt).
   const [reordering, setReordering] = useState(false)
 
+  // Which sections are open: all closed the first time, then remembered on
+  // this device (localStorage can throw in a locked-down profile — then the
+  // choice just lasts until the popup closes).
+  const [open, setOpen] = useState<SectionId[]>(() => {
+    try { return parseOpen(localStorage.getItem(OPEN_KEY)) } catch { return [] }
+  })
+  const toggleSection = (id: SectionId) => {
+    setOpen((cur) => {
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]
+      try { localStorage.setItem(OPEN_KEY, serializeOpen(next)) } catch { /* not remembered */ }
+      return next
+    })
+  }
+  const section = (id: SectionId, icon: ReactNode, children: ReactNode, noEscape?: boolean) => (
+    <SettingsSection
+      key={id}
+      title={SECTION_TITLE[id]}
+      summary={summarize(id, settings)}
+      icon={icon}
+      open={open.includes(id)}
+      onToggle={() => toggleSection(id)}
+      noEscape={noEscape}
+    >
+      {children}
+    </SettingsSection>
+  )
+
   // The scheduled time is stored "HH:MM" (24-hour) but edited on a 12-hour
   // face — hour 1–12, minute, and an AM/PM toggle (user request, 2026-09-12) —
   // the clock idiom people actually read, in the app's own field style rather
@@ -107,9 +143,12 @@ export function Settings({
   const sourceOrder = slotMissingDefaults(settings.querySourceOrder, DEFAULT_QUERY_SOURCE_ORDER)
   const sectionOrder = slotMissingDefaults(settings.sectionOrder, DEFAULT_SETTINGS.sectionOrder)
 
+
   return (
     <motion.div className="view" variants={viewVariants} initial={motionOn ? 'initial' : false} animate="enter" exit={motionOn ? 'exit' : undefined}>
-      <Card title="Appearance">
+      {section('appearance', <PaletteIcon />, (
+        <>
+        <div className="set-subhead">Look</div>
         <Row label="Mode">
           <Segmented<Appearance>
             ariaLabel="Appearance"
@@ -139,6 +178,22 @@ export function Settings({
             <option value="rose">Rosé Pine</option>
           </select>
         </Row>
+        <Row label="Accent" hint="Theme default, or pick a color">
+          <div className="swatches">
+            {ACCENTS.map((a) => (
+              <button
+                key={a || 'theme'}
+                type="button"
+                className={`swatch${settings.accentColor === a ? ' on' : ''}${a ? '' : ' swatch--theme'}`}
+                style={a ? { background: a } : undefined}
+                aria-label={a || 'Theme default'}
+                title={a || 'Theme default'}
+                onClick={() => save({ accentColor: a })}
+              />
+            ))}
+          </div>
+        </Row>
+        <div className="set-subhead">Backdrop</div>
         <Row label="Background" hint="The backdrop behind the popup">
           <select
             className="select"
@@ -199,6 +254,7 @@ export function Settings({
             onCommit={(n) => save({ backgroundBrightness: n })}
           />
         </Row>
+        <div className="set-subhead">Cards and bars</div>
         <Row label="Solid tiles" hint="Opaque cards. Turn off for glass cards you can see the backdrop through">
           <Switch checked={settings.solidTiles} onChange={(v) => toggle('solidTiles', v)} label="Solid tiles" />
         </Row>
@@ -219,30 +275,19 @@ export function Settings({
         <Row label="Bottom bar background" hint="Block scrolling content behind the bottom bar">
           <Switch checked={settings.bottomBarBackground} onChange={(v) => toggle('bottomBarBackground', v)} label="Bottom bar background" />
         </Row>
-        <Row label="Accent" hint="Theme default, or pick a color">
-          <div className="swatches">
-            {ACCENTS.map((a) => (
-              <button
-                key={a || 'theme'}
-                type="button"
-                className={`swatch${settings.accentColor === a ? ' on' : ''}${a ? '' : ' swatch--theme'}`}
-                style={a ? { background: a } : undefined}
-                aria-label={a || 'Theme default'}
-                title={a || 'Theme default'}
-                onClick={() => save({ accentColor: a })}
-              />
-            ))}
-          </div>
-        </Row>
+        <div className="set-subhead">Motion</div>
         <Row label="Animations" hint="Also honors your system reduced-motion setting">
           <Switch checked={settings.animationsEnabled} onChange={(v) => toggle('animationsEnabled', v)} label="Animations" />
         </Row>
         <Row label="Low power mode" hint="Everything stands still — overrides Animations and freezes the backdrop to a static frame">
           <Switch checked={settings.lowPowerMode} onChange={(v) => toggle('lowPowerMode', v)} label="Low power mode" />
         </Row>
-      </Card>
+        </>
+      ))}
 
-      <Card title="Startup routine">
+      {section('automatic', <ClockIcon />, (
+        <>
+        <div className="set-subhead">On browser start</div>
         <Row label="Run on browser start">
           <Switch checked={settings.startupEnabled} onChange={(v) => toggle('startupEnabled', v)} label="Run on browser start" />
         </Row>
@@ -252,16 +297,11 @@ export function Settings({
         <Row label="Ask before running" hint="A 15s window to cancel">
           <Switch checked={settings.confirmBeforeRoutine} onChange={(v) => toggle('confirmBeforeRoutine', v)} label="Ask before running" />
         </Row>
+        <div className="set-subhead">On a schedule</div>
         <Row label="Run on a schedule" hint="Also in a browser that never closes and reopens">
           <Switch checked={settings.scheduledRunEnabled} onChange={(v) => toggle('scheduledRunEnabled', v)} label="Run on a schedule" />
         </Row>
-        <Row label="Quiet hours" hint="Postpone automatic activity during this window">
-          <Switch checked={settings.quietHoursEnabled} onChange={(v) => toggle('quietHoursEnabled', v)} label="Quiet hours" />
-        </Row>
-        {settings.quietHoursEnabled && <Row label="Quiet window" hint="Your local time; may cross midnight">
-          <span className="field-inline"><input className="backup-time" type="time" aria-label="Quiet hours start" value={settings.quietHoursStart} onChange={(event) => event.target.value && save({ quietHoursStart: event.target.value })} /><span>to</span><input className="backup-time" type="time" aria-label="Quiet hours end" value={settings.quietHoursEnd} onChange={(event) => event.target.value && save({ quietHoursEnd: event.target.value })} /></span>
-        </Row>}
-        <Row label="Scheduled time" hint="Your local time">
+        <Row label="Scheduled time" hint="Your local time" sub off={!settings.scheduledRunEnabled}>
           <span className="field-inline">
             <NumberField
               value={schedFace.hour}
@@ -289,7 +329,14 @@ export function Settings({
             />
           </span>
         </Row>
-        <div className="set-subhead">Steps — drag to reorder</div>
+        <div className="set-subhead">Quiet hours</div>
+        <Row label="Quiet hours" hint="Postpone automatic activity during this window">
+          <Switch checked={settings.quietHoursEnabled} onChange={(v) => toggle('quietHoursEnabled', v)} label="Quiet hours" />
+        </Row>
+        {settings.quietHoursEnabled && <Row label="Quiet window" sub hint="Your local time; may cross midnight">
+          <span className="field-inline"><input className="backup-time" type="time" aria-label="Quiet hours start" value={settings.quietHoursStart} onChange={(event) => event.target.value && save({ quietHoursStart: event.target.value })} /><span>to</span><input className="backup-time" type="time" aria-label="Quiet hours end" value={settings.quietHoursEnd} onChange={(event) => event.target.value && save({ quietHoursEnd: event.target.value })} /></span>
+        </Row>}
+        <div className="set-subhead">Routine steps — drag to reorder</div>
         <Reorder.Group
           axis="y"
           values={stepOrder}
@@ -319,13 +366,16 @@ export function Settings({
             )
           })}
         </Reorder.Group>
-      </Card>
+        </>
+      ))}
 
-      <Card title="Searching">
+      {section('searches', <SearchIcon />, (
+        <>
+        <div className="set-subhead">Prowl</div>
         <Row label="Prowl searches" hint="2–5 searches at a random time inside the interval">
           <Switch checked={settings.randomSearchEnabled} onChange={(v) => toggle('randomSearchEnabled', v)} label="Prowl searches" />
         </Row>
-        <Row label="Prowl interval">
+        <Row label="Prowl interval" sub off={!settings.randomSearchEnabled}>
           <span className="field-inline">
             <NumberField
               value={settings.prowlMinIntervalMin}
@@ -346,12 +396,14 @@ export function Settings({
             />
           </span>
         </Row>
+        <div className="set-subhead">Batches</div>
         <Row label="Automatic batch size" hint="Size to the points left today">
           <Switch checked={settings.rightSizeSearchBatch} onChange={(v) => toggle('rightSizeSearchBatch', v)} label="Automatic batch size" />
         </Row>
-        <Row label="Searches per batch" hint="Used when automatic is off">
+        <Row label="Searches per batch" hint="Used when automatic is off" sub off={settings.rightSizeSearchBatch}>
           <NumberField value={settings.searchesPerBatch} min={1} max={100} onCommit={(n) => save({ searchesPerBatch: n })} ariaLabel="Searches per batch" />
         </Row>
+        <div className="set-subhead">Pacing</div>
         <Row label="Delay between searches">
           <span className="field-inline">
             <NumberField value={settings.minDelaySec} min={1} max={settings.maxDelaySec} suffix="s" onCommit={(n) => save({ minDelaySec: n })} ariaLabel="Minimum delay" />
@@ -386,9 +438,102 @@ export function Settings({
             )
           })}
         </Reorder.Group>
-      </Card>
+        </>
+      ))}
 
-      <Card title="Layout">
+      {section('tasks', <TabsIcon />, (
+        <>
+        <div className="set-subhead">Tiles per run</div>
+        <Row label="Daily set — max tiles">
+          <NumberField value={settings.dailySetMaxTiles} min={1} max={10} onCommit={(n) => save({ dailySetMaxTiles: n })} ariaLabel="Daily set max tiles" />
+        </Row>
+        <Row label="Keep earning — max tiles" hint="0 = all of today's">
+          <NumberField value={settings.keepEarningMaxTiles} min={0} max={20} onCommit={(n) => save({ keepEarningMaxTiles: n })} ariaLabel="Keep earning max tiles" />
+        </Row>
+        <div className="set-subhead">Closing tabs</div>
+        <Row label="Close opened tabs">
+          <Segmented<TabCloseMode>
+            ariaLabel="Tab close mode"
+            value={settings.tabCloseMode}
+            options={[
+              { value: 'perStep', label: 'Per step' },
+              { value: 'routine', label: 'At end' },
+            ]}
+            onChange={(v) => save({ tabCloseMode: v })}
+          />
+        </Row>
+        <Row label="Keep pinned tabs">
+          <Switch checked={settings.keepPinnedTabs} onChange={(v) => toggle('keepPinnedTabs', v)} label="Keep pinned tabs" />
+        </Row>
+        <Row label="Close delay" hint="Grace time so pages get credited">
+          <NumberField value={settings.tabCloseDelaySec} min={0} max={60} suffix="s" onCommit={(n) => save({ tabCloseDelaySec: n })} ariaLabel="Tab close delay" />
+        </Row>
+        <div className="set-subhead">Close tabs after…</div>
+        {CLOSE_TOGGLES.map(({ key, label }) => (
+          <Row key={key} label={label}>
+            <Switch checked={Boolean(settings[key])} onChange={(v) => toggle(key, v)} label={label} />
+          </Row>
+        ))}
+        </>
+      ))}
+
+      {section('goals', <TargetIcon />, (
+        <>
+        <div className="set-subhead">Estimate</div>
+        <Row label="Runs per day" hint="Turns days into runs">
+          <NumberField value={settings.runsPerDay} min={1} max={24} onCommit={(n) => save({ runsPerDay: n })} ariaLabel="Runs per day" />
+        </Row>
+        <Row label="Bing is my default search" hint="Counts the default-search bonus">
+          <Switch checked={settings.defaultSearchBing} onChange={(v) => toggle('defaultSearchBing', v)} label="Bing is my default search" />
+        </Row>
+        <div className="set-subhead">Streaks — auto counts one only while it keeps moving</div>
+        {STREAK_MODE_ROWS.map(({ key, label }) => (
+          <Row key={key} label={label}>
+            <Segmented<StreakMode>
+              value={settings[key]}
+              options={[{ value: 'auto', label: 'Auto' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]}
+              onChange={(v) => save({ [key]: v } as Partial<SettingsShape>)}
+              ariaLabel={label}
+            />
+          </Row>
+        ))}
+        <div className="set-subhead">Monthly bonuses — used when the page read misses</div>
+        <Row label="Level-up bonus" hint="Paid on the 1st">
+          <NumberField value={settings.bonusLevelUpPts} min={0} max={100000} suffix="pts" onCommit={(n) => save({ bonusLevelUpPts: n })} ariaLabel="Level-up bonus points" />
+        </Row>
+        <Row label="Default-search bonus" hint="Paid on the 1st">
+          <NumberField value={settings.bonusDefaultSearchPts} min={0} max={100000} suffix="pts" onCommit={(n) => save({ bonusDefaultSearchPts: n })} ariaLabel="Default-search bonus points" />
+        </Row>
+        <Row label="Reset bonuses" hint={`Back to ${DEFAULT_SETTINGS.bonusLevelUpPts} and ${DEFAULT_SETTINGS.bonusDefaultSearchPts}`}>
+          <button type="button" className="btn btn--sm" onClick={() => void save({
+            bonusLevelUpPts: DEFAULT_SETTINGS.bonusLevelUpPts, bonusDefaultSearchPts: DEFAULT_SETTINGS.bonusDefaultSearchPts,
+          })}>Reset to defaults</button>
+        </Row>
+        <div className="set-subhead">Goal sync</div>
+        <Row label="Sync goal with Bing" hint="Off: the goal lives only in the extension">
+          <Switch checked={settings.syncBingGoal} onChange={(v) => toggle('syncBingGoal', v)} label="Sync goal with Bing" />
+        </Row>
+        <p className="muted small">
+          On: each stats read adopts the goal Bing shows (“Your goal … N to go”) unless you changed the goal here since the last read,
+          and “Set as goal” also presses Bing’s own goal button after you confirm. A failed read keeps your goal.
+          Number goals stay in the extension only.
+        </p>
+        {settings.goalMode === 'redeem' && settings.goalRedeemTitle && (
+          <p className="muted small">Current goal: {settings.goalRedeemTitle}{settings.goalRedeemLabel ? ` · ${settings.goalRedeemLabel}` : ''}</p>
+        )}
+        <div className="set-subhead">Restock watcher</div>
+        <Row label="Watch for restocks" hint="Check the catalog between routines">
+          <Switch checked={settings.restockWatcherEnabled} onChange={(v) => toggle('restockWatcherEnabled', v)} label="Watch for restocks" />
+        </Row>
+        {settings.restockWatcherEnabled && <Row label="Check every" sub hint="Minutes; quiet hours apply">
+          <NumberField value={settings.restockIntervalMin} min={15} max={1440} suffix="min" onCommit={(n) => save({ restockIntervalMin: n })} ariaLabel="Restock check interval" />
+        </Row>}
+        </>
+      ))}
+
+      {section('controls', <SlidersIcon />, (
+        <>
+        <div className="set-subhead">Popup</div>
         <p className="muted small">Tabs — drag to reorder; hide the ones you don't use.</p>
         <Reorder.Group
           axis="y"
@@ -425,76 +570,17 @@ export function Settings({
             )
           })}
         </Reorder.Group>
-      </Card>
-
-      <Card title="Tabs">
-        <Row label="Close opened tabs">
-          <Segmented<TabCloseMode>
-            ariaLabel="Tab close mode"
-            value={settings.tabCloseMode}
-            options={[
-              { value: 'perStep', label: 'Per step' },
-              { value: 'routine', label: 'At end' },
-            ]}
-            onChange={(v) => save({ tabCloseMode: v })}
-          />
+        <Row label="Refresh stats on open">
+          <Switch checked={settings.refreshStatsOnPopupOpen} onChange={(v) => toggle('refreshStatsOnPopupOpen', v)} label="Refresh stats on open" />
         </Row>
-        <Row label="Keep pinned tabs">
-          <Switch checked={settings.keepPinnedTabs} onChange={(v) => toggle('keepPinnedTabs', v)} label="Keep pinned tabs" />
+        <Row label="Popup height" hint="0 = default (560); 240–600 fixes it">
+          <NumberField value={settings.popupHeight} min={0} max={600} step={20} suffix="px" onCommit={(n) => save({ popupHeight: n })} ariaLabel="Popup height" />
         </Row>
-        <Row label="Close delay" hint="Grace time so pages get credited">
-          <NumberField value={settings.tabCloseDelaySec} min={0} max={60} suffix="s" onCommit={(n) => save({ tabCloseDelaySec: n })} ariaLabel="Tab close delay" />
+        <div className="set-subhead">Keyboard</div>
+        <Row label="Enable shortcuts" hint="Alt+Shift+R runs, Alt+Shift+X stops, Alt+Shift+P pauses or resumes. Change keys at chrome://extensions/shortcuts.">
+          <Switch checked={settings.shortcutsEnabled} onChange={(v) => toggle('shortcutsEnabled', v)} label="Enable keyboard shortcuts" />
         </Row>
-        <div className="set-subhead">Close after…</div>
-        {CLOSE_TOGGLES.map(({ key, label }) => (
-          <Row key={key} label={label}>
-            <Switch checked={Boolean(settings[key])} onChange={(v) => toggle(key, v)} label={label} />
-          </Row>
-        ))}
-      </Card>
-
-      <Card title="Tiles">
-        <Row label="Daily set — max tiles">
-          <NumberField value={settings.dailySetMaxTiles} min={1} max={10} onCommit={(n) => save({ dailySetMaxTiles: n })} ariaLabel="Daily set max tiles" />
-        </Row>
-        <Row label="Keep earning — max tiles" hint="0 = all of today's">
-          <NumberField value={settings.keepEarningMaxTiles} min={0} max={20} onCommit={(n) => save({ keepEarningMaxTiles: n })} ariaLabel="Keep earning max tiles" />
-        </Row>
-      </Card>
-
-      <Card title="Goal estimate">
-        <Row label="Runs per day" hint="Turns days into runs">
-          <NumberField value={settings.runsPerDay} min={1} max={24} onCommit={(n) => save({ runsPerDay: n })} ariaLabel="Runs per day" />
-        </Row>
-        <Row label="Bing is my default search" hint="Counts the default-search bonus">
-          <Switch checked={settings.defaultSearchBing} onChange={(v) => toggle('defaultSearchBing', v)} label="Bing is my default search" />
-        </Row>
-        <div className="set-subhead">Streaks — auto counts one only while it keeps moving</div>
-        {STREAK_MODE_ROWS.map(({ key, label }) => (
-          <Row key={key} label={label}>
-            <Segmented<StreakMode>
-              value={settings[key]}
-              options={[{ value: 'auto', label: 'Auto' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]}
-              onChange={(v) => save({ [key]: v } as Partial<SettingsShape>)}
-              ariaLabel={label}
-            />
-          </Row>
-        ))}
-        <div className="set-subhead">Monthly bonuses — used when the page read misses</div>
-        <Row label="Level-up bonus" hint="Paid on the 1st">
-          <NumberField value={settings.bonusLevelUpPts} min={0} max={100000} suffix="pts" onCommit={(n) => save({ bonusLevelUpPts: n })} ariaLabel="Level-up bonus points" />
-        </Row>
-        <Row label="Default-search bonus" hint="Paid on the 1st">
-          <NumberField value={settings.bonusDefaultSearchPts} min={0} max={100000} suffix="pts" onCommit={(n) => save({ bonusDefaultSearchPts: n })} ariaLabel="Default-search bonus points" />
-        </Row>
-        <Row label="Reset bonuses" hint={`Back to ${DEFAULT_SETTINGS.bonusLevelUpPts} and ${DEFAULT_SETTINGS.bonusDefaultSearchPts}`}>
-          <button type="button" className="btn btn--sm" onClick={() => void save({
-            bonusLevelUpPts: DEFAULT_SETTINGS.bonusLevelUpPts, bonusDefaultSearchPts: DEFAULT_SETTINGS.bonusDefaultSearchPts,
-          })}>Reset to defaults</button>
-        </Row>
-      </Card>
-
-      <Card title="Behavior">
+        <div className="set-subhead">For fun</div>
         <Row label="Escape the mouse" hint="Every control dodges your cursor — except this switch" noEscape>
           <Switch
             checked={settings.mouseEscapeEnabled}
@@ -502,15 +588,17 @@ export function Settings({
             label="Escape the mouse"
           />
         </Row>
-        <Row label="Refresh stats on open">
-          <Switch checked={settings.refreshStatsOnPopupOpen} onChange={(v) => toggle('refreshStatsOnPopupOpen', v)} label="Refresh stats on open" />
-        </Row>
-        <Row label="Popup height" hint="0 = default (560); 240–600 fixes it">
-          <NumberField value={settings.popupHeight} min={0} max={600} step={20} suffix="px" onCommit={(n) => save({ popupHeight: n })} ariaLabel="Popup height" />
-        </Row>
-      </Card>
+        </>
+      ), true)}
 
-      <Card title="Developer">
+      {section('backup', <ArchiveIcon />, (
+        <>
+        <BackupCard />
+        </>
+      ))}
+
+      {section('advanced', <WrenchIcon />, (
+        <>
         {/* The dev gate (mirrors the other builds): while on, extra
          * topbar buttons appear — the finish-screen opener (the dashboard
          * overlay the routine opens at its end) and the once-per-day reset —
@@ -522,36 +610,8 @@ export function Settings({
         <Row label="Experimental features" hint="Adds the Coupons button to the Run tab">
           <Switch checked={settings.experimentalFeatures} onChange={(v) => toggle('experimentalFeatures', v)} label="Experimental features" />
         </Row>
-      </Card>
-
-      <Card title="Restock watcher">
-        <Row label="Watch for restocks" hint="Check the catalog between routines">
-          <Switch checked={settings.restockWatcherEnabled} onChange={(v) => toggle('restockWatcherEnabled', v)} label="Watch for restocks" />
-        </Row>
-        {settings.restockWatcherEnabled && <Row label="Check every" hint="Minutes; quiet hours apply">
-          <NumberField value={settings.restockIntervalMin} min={15} max={1440} suffix="min" onCommit={(n) => save({ restockIntervalMin: n })} ariaLabel="Restock check interval" />
-        </Row>}
-      </Card>
-      <Card title="Keyboard shortcuts">
-        <Row label="Enable shortcuts" hint="Alt+Shift+R runs, Alt+Shift+X stops, Alt+Shift+P pauses or resumes. Change keys at chrome://extensions/shortcuts.">
-          <Switch checked={settings.shortcutsEnabled} onChange={(v) => toggle('shortcutsEnabled', v)} label="Enable keyboard shortcuts" />
-        </Row>
-      </Card>
-      <Card title="Redeem goal">
-        <Row label="Sync goal with Bing" hint="Off: the goal lives only in the extension">
-          <Switch checked={settings.syncBingGoal} onChange={(v) => toggle('syncBingGoal', v)} label="Sync goal with Bing" />
-        </Row>
-        <p className="muted small">
-          On: each stats read adopts the goal Bing shows (“Your goal … N to go”) unless you changed the goal here since the last read,
-          and “Set as goal” also presses Bing’s own goal button after you confirm. A failed read keeps your goal.
-          Number goals stay in the extension only.
-        </p>
-        {settings.goalMode === 'redeem' && settings.goalRedeemTitle && (
-          <p className="muted small">Current goal: {settings.goalRedeemTitle}{settings.goalRedeemLabel ? ` · ${settings.goalRedeemLabel}` : ''}</p>
-        )}
-      </Card>
-      <BackupCard />
+        </>
+      ))}
     </motion.div>
   )
 }
-

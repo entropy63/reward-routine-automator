@@ -210,6 +210,13 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
       assert.equal(await page.locator('.brand-title').textContent(),'Oreo');
       await page.close();
     }
+    async function openSections(page) {
+      // Settings sections start closed; expand every collapsed one.
+      await page.locator('.set-section-btn').first().waitFor();
+      const closed=page.locator('.set-section-btn[aria-expanded="false"]');
+      while(await closed.count())await closed.first().click();
+      await expect(page.locator('.set-section-btn[aria-expanded="false"]')).toHaveCount(0);
+    }
     async function setSwitch(page, label, key, checked) {
       const control=page.getByRole('switch',{name:label,exact:true});
       if(await control.getAttribute('aria-checked')!==String(checked))await control.click();
@@ -218,9 +225,10 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     }
     async function popupBackgrounds(top, bottom) {
       await popup.getByRole('button',{name:'Settings',exact:true}).click();
+      await openSections(popup);
       await setSwitch(popup,'Top bar background','topBarBackground',top);
       await setSwitch(popup,'Bottom bar background','bottomBarBackground',bottom);
-      await popup.getByRole('button',{name:'Back',exact:true}).click();
+      await popup.getByRole('button',{name:'Today',exact:true}).click();
       await popup.locator('[data-widget-id="balance"] .card').waitFor();
       await expect(popup.locator('.today-view')).toHaveCSS('opacity','1');
     }
@@ -231,6 +239,7 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     }
     async function changeGlassBlur(pixels) {
       await popup.getByRole('button',{name:'Settings',exact:true}).click();
+      await openSections(popup);
       const slider=popup.getByRole('slider',{name:'Glass blur',exact:true});
       await slider.focus();
       await slider.press(pixels===30 ? 'End' : 'Home');
@@ -245,7 +254,7 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
       await popup.waitForFunction(async expected=>(await chrome.storage.sync.get('settings')).settings.tileBlur===expected,pixels);
       await checkFlat(popup.locator('.topbar'),'Settings header');
       await checkBlur(slider.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " card ")][1]'),pixels,'Settings card');
-      await popup.getByRole('button',{name:'Back',exact:true}).click();
+      await popup.getByRole('button',{name:'Today',exact:true}).click();
       await popup.locator('[data-widget-id="balance"] .card').waitFor();
       await checkFlat(popup.locator('.topbar'),'Today header');
       await checkBlur(popup.locator('[data-widget-id="balance"] .card'),pixels,'Today widget');
@@ -330,18 +339,20 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await expect(popup.locator('[data-widget-id="balance"] .hero-value')).toHaveText('250');
     await popup.screenshot({path:path.join(output,'redesigned-popup.png')});
     await popup.getByRole('button',{name:'Settings',exact:true}).click();
+    await openSections(popup);
     await expect(popup.getByRole('switch',{name:'Top bar background',exact:true})).toHaveAttribute('aria-checked','true');
     await expect(popup.getByRole('switch',{name:'Bottom bar background',exact:true})).toHaveAttribute('aria-checked','true');
     await setSwitch(popup,'Top bar background','topBarBackground',true);
     await setSwitch(popup,'Bottom bar background','bottomBarBackground',true);
-    await popup.getByRole('button',{name:'Back',exact:true}).click();
+    await popup.getByRole('button',{name:'Today',exact:true}).click();
     // 8.0.1: Solid tiles is the default and the blur slider is inert until it is turned off.
     await popup.getByRole('button',{name:'Settings',exact:true}).click();
+    await openSections(popup);
     await expect(popup.getByRole('switch',{name:'Solid tiles',exact:true})).toHaveAttribute('aria-checked','true');
     await expect(popup.getByRole('slider',{name:'Glass blur',exact:true})).toBeDisabled();
     await setSwitch(popup,'Solid tiles','solidTiles',false);
     await expect(popup.getByRole('slider',{name:'Glass blur',exact:true})).toBeEnabled();
-    await popup.getByRole('button',{name:'Back',exact:true}).click();
+    await popup.getByRole('button',{name:'Today',exact:true}).click();
     for(const pixels of [0,8,30])await changeGlassBlur(pixels);
     const frosted=await popup.locator('[data-widget-id="balance"] .card').evaluate(element=>getComputedStyle(element).backgroundColor);
     await changeGlassBlur(0);
@@ -381,10 +392,11 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await checkFlat(popup.locator('.topbar'),'Reopened floating header');
     await checkFlat(popup.locator('.tabbar .tab:not(.active)'),'Reopened floating navigation buttons');
     await popup.getByRole('button',{name:'Settings',exact:true}).click();
+    await openSections(popup);
     await expect(popup.getByRole('switch',{name:'Top bar background',exact:true})).toHaveAttribute('aria-checked','false');
     await expect(popup.getByRole('switch',{name:'Bottom bar background',exact:true})).toHaveAttribute('aria-checked','true');
     await setSwitch(popup,'Top bar background','topBarBackground',true);
-    await popup.getByRole('button',{name:'Back',exact:true}).click();
+    await popup.getByRole('button',{name:'Today',exact:true}).click();
     await checkBarrier('top',true,'Independently shown top backing');
     await checkBarrier('bottom',true,'Bottom backing remains shown');
     await expect(popup.locator('.today-view')).toHaveCSS('opacity','1');
@@ -462,7 +474,8 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await popup.getByRole('button',{name:'Done editing',exact:true}).click();
     await checkEditing(false);
     await popup.getByRole('button',{name:'Settings',exact:true}).click();
-    await popup.getByRole('heading',{name:'Backup and restore',exact:true}).waitFor();
+    await openSections(popup);
+    await popup.getByRole('heading',{name:'Backup and diagnostics',exact:true}).waitFor();
     const downloadEvent=popup.waitForEvent('download');
     await popup.getByRole('button',{name:'Export backup',exact:true}).click();
     const download=await downloadEvent;
@@ -501,9 +514,9 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     assert.equal(restored.local.pointsHistory.find(day=>day.day==='2026-10-28').last,250);
     assert.equal(restored.local.lastOrders.orders[0].code,'PRIVATE_CODE');
     assert.ok(restored.local.gingerbreadBeforeRestore);
-    await popup.getByRole('heading',{name:'Backup and restore'}).scrollIntoViewIfNeeded();
+    await popup.getByRole('heading',{name:'Backup and diagnostics'}).scrollIntoViewIfNeeded();
     await popup.screenshot({path:path.join(output,'backup-settings.png')});
-    await popup.getByRole('button',{name:'Back',exact:true}).click();
+    await popup.getByRole('button',{name:'Today',exact:true}).click();
     await checkBarrier('top',false,'Restored cleared top backing');
     await checkBarrier('bottom',true,'Restored bottom backing');
     await checkFlat(popup.locator('.topbar'),'Restored floating header');
@@ -629,6 +642,7 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     })).toBeLessThanOrEqual(1);
     await finish.screenshot({path:path.join(output,'dashboard-controls.png')});
     await finish.getByRole('button',{name:'Settings',exact:true}).click();
+    await openSections(finish);
     await expect(finish.getByRole('switch',{name:'Top bar background',exact:true})).toHaveAttribute('aria-checked','false');
     await expect(finish.getByRole('switch',{name:'Bottom bar background',exact:true})).toHaveAttribute('aria-checked','true');
     await setSwitch(finish,'Bottom bar background','bottomBarBackground',false);
@@ -655,6 +669,7 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await checkBarrier('bottom',false,'Low-power bottom backing clears independently');
     await checkBarrier('top',true,'Low-power top backing remains shown');
     await finish.getByRole('button',{name:'Settings',exact:true}).click();
+    await openSections(finish);
     await finish.locator('.cursor-glow--rest').waitFor();
     await checkBlur(finish.locator('.dash-panel'),0,'Low-power dashboard widget');
     await checkBlur(finish.locator('.dash-edit-bar'),0,'Low-power dashboard controls');

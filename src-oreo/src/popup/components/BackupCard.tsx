@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import { BACKUP_LIMIT_BYTES, downloadBackup, parseBackup, readBackup, restoreBackup, RESTORE_BACKUP_KEY } from '../../shared/backup.ts'
 import type { BackupDocument } from '../../shared/backup.ts'
 import { useStorageValue } from '../hooks/useStorageValue.ts'
-import { Card } from './Card.tsx'
 
 const LABELS: Record<string, string> = { pointsHistory: 'Points history', redeemHistory: 'Stock history', recentQueries: 'Recent queries', dashLayout: 'Dashboard layout', popupWidgetLayout: 'Today widgets', dashHiddenWidgets: 'Dashboard widget visibility', runHistory: 'Run history', lastOrders: 'Orders and redemption codes' }
 
@@ -34,8 +33,7 @@ export function BackupCard() {
     })
   }
   return (
-    <Card title="Backup and restore" className="backup-card">
-      <div data-no-escape>
+    <div className="backup-card" data-no-escape>
         <p className="set-hint">Save your settings, goals, histories and dashboard layout to a file.</p>
         <label className="backup-check"><input type="checkbox" checked={includeOrders} onChange={(event) => setIncludeOrders(event.target.checked)} disabled={busy} /> Include orders and redemption codes in export</label>
         <div className="backup-actions">
@@ -67,7 +65,6 @@ export function BackupCard() {
         <button className="btn" disabled={busy} onClick={() => perform(async () => { const { downloadDiagnostics } = await import('../../shared/diagnostics.ts'); await downloadDiagnostics(); setMessage('Diagnostics downloaded.') })}>Export diagnostics</button>
         {message && <p className="backup-message" role="status">{message}</p>}
         {error && <p className="backup-error" role="alert">{error}</p>}
-      </div>
-    </Card>
+    </div>
   )
 }

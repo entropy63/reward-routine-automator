@@ -9,7 +9,7 @@ export default defineManifest({
   manifest_version: 3,
   name: 'Reward Routine Automator — Oreo',
   // Version history (6.6.7 → 6.9.10) lives in src-oreo/CHANGELOG.md, newest first.
-  version: '8.0.3',
+  version: '8.1.0',
   description:
     'Automatically perform Bing searches with realistic typing and dynamic intervals, and open daily sets on the Rewards dashboard.',
   // "downloads" is the one permission the fifth build adds (6.3.2): the

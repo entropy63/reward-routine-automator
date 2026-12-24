@@ -1,5 +1,12 @@
 # Oreo changelog
 
+8.1.0: Settings in expandable categories.
+- The long scroll of 14 cards is now eight sections, each with an icon, a name, a one-line summary of what is on, and a chevron: Appearance, Automatic runs, Searches, Tasks and tabs, Goals and rewards, Popup and controls, Backup and diagnostics, Advanced.
+- Every setting is still there with the same stored name and default; settings that only matter while a switch is on (Scheduled time, Prowl interval, Searches per batch, Quiet window, Restock check) sit right under it, indented, and dim while it is off.
+- All sections start closed; what you open is remembered on this device.
+- Headers work with mouse and keyboard (Enter/Space), announce expanded or collapsed, show a focus ring, and slide only when Animations is on (not in Low power mode or with reduced motion).
+- Escape the mouse: the "Popup and controls" header never dodges, so its switch stays reachable.
+
 8.0.3: Settings visual fixes.
 - Segmented buttons (Mode, Close opened tabs, streaks) and the Backup buttons use the popup font again; "Per step" no longer wraps.
 - Scheduled time no longer runs off the right edge (AM/PM was cut off); it wraps under its label when tight.
