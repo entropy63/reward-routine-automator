@@ -12,7 +12,7 @@ Each build has a codename and its own release branch. This page only links to th
 | 4 | Froyo | 5.0.1 | [Froyo 5.0.1](https://github.com/entropy63/reward-routine-automator/releases/tag/the-meow-v5.0.1) | [`release/froyo`](https://github.com/entropy63/reward-routine-automator/tree/release/froyo) | 5.1.1 source, not released |
 | 5 | Gingerbread | 6.12.0 | [Gingerbread 6.12.0](https://github.com/entropy63/reward-routine-automator/releases/tag/gingerbread-v6.12.0) | [`release/gingerbread`](https://github.com/entropy63/reward-routine-automator/tree/release/gingerbread) |  |
 | 6 | Honeycomb | 7.0.0 | [Honeycomb 7.0.0](https://github.com/entropy63/reward-routine-automator/releases/tag/honeycomb-v7.0.0) | [`release/honeycomb`](https://github.com/entropy63/reward-routine-automator/tree/release/honeycomb) |  |
-| 7 | Oreo | 8.1.2 | [Oreo 8.1.2](https://github.com/entropy63/reward-routine-automator/releases/tag/oreo-v8.1.2) | [`release/oreo`](https://github.com/entropy63/reward-routine-automator/tree/release/oreo) |  |
+| 7 | Oreo | 8.2.0 | [Oreo 8.2.0](https://github.com/entropy63/reward-routine-automator/releases/tag/oreo-v8.2.0) | [`release/oreo`](https://github.com/entropy63/reward-routine-automator/tree/release/oreo) |  |
 
 All releases: [https://github.com/entropy63/reward-routine-automator/releases](https://github.com/entropy63/reward-routine-automator/releases). Every branch README lists all its old releases.
 
