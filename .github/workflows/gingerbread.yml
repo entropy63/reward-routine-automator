@@ -2,8 +2,10 @@ name: Gingerbread checks
 
 on:
   push:
+    branches: ['release/gingerbread']
     paths: ['src-gingerbread/**', '.github/workflows/gingerbread.yml', '.node-version']
   pull_request:
+    branches: ['release/gingerbread']
     paths: ['src-gingerbread/**', '.github/workflows/gingerbread.yml', '.node-version']
   workflow_dispatch:
 
