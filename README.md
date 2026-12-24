@@ -10,9 +10,9 @@ Each build has a codename and its own release branch. This page only links to th
 | 2 | Donut | 3.2.0 | [Donut 3.2.0](https://github.com/entropy63/reward-routine-automator/releases/tag/the-zoomies-v6.9.4) | [`release/donut`](https://github.com/entropy63/reward-routine-automator/tree/release/donut) | 3.2.1 source, not released |
 | 3 | Eclair | 4.0.0 | [Eclair 4.0.0](https://github.com/entropy63/reward-routine-automator/releases/tag/the-purr-v4.0.0) | [`release/eclair`](https://github.com/entropy63/reward-routine-automator/tree/release/eclair) | 4.1.1 source, not released |
 | 4 | Froyo | 5.0.1 | [Froyo 5.0.1](https://github.com/entropy63/reward-routine-automator/releases/tag/the-meow-v5.0.1) | [`release/froyo`](https://github.com/entropy63/reward-routine-automator/tree/release/froyo) | 5.1.1 source, not released |
-| 5 | Gingerbread | 6.12.0 (pre-release) | [Gingerbread 6.12.0](https://github.com/entropy63/reward-routine-automator/releases/tag/gingerbread-v6.12.0) | [`release/gingerbread`](https://github.com/entropy63/reward-routine-automator/tree/release/gingerbread) | latest stable: [6.11.0](https://github.com/entropy63/reward-routine-automator/releases/tag/gingerbread-v6.11.0) |
+| 5 | Gingerbread | 6.12.0 | [Gingerbread 6.12.0](https://github.com/entropy63/reward-routine-automator/releases/tag/gingerbread-v6.12.0) | [`release/gingerbread`](https://github.com/entropy63/reward-routine-automator/tree/release/gingerbread) |  |
 | 6 | Honeycomb | 7.0.0 | [Honeycomb 7.0.0](https://github.com/entropy63/reward-routine-automator/releases/tag/honeycomb-v7.0.0) | [`release/honeycomb`](https://github.com/entropy63/reward-routine-automator/tree/release/honeycomb) |  |
-| 7 | Oreo | 8.0.0 (pre-release) | [Oreo 8.0.0](https://github.com/entropy63/reward-routine-automator/releases/tag/oreo-v8.0.0) | [`release/oreo`](https://github.com/entropy63/reward-routine-automator/tree/release/oreo) | 8.1.2 on the branch, not released |
+| 7 | Oreo | 8.1.2 | [Oreo 8.1.2](https://github.com/entropy63/reward-routine-automator/releases/tag/oreo-v8.1.2) | [`release/oreo`](https://github.com/entropy63/reward-routine-automator/tree/release/oreo) |  |
 
 All releases: [https://github.com/entropy63/reward-routine-automator/releases](https://github.com/entropy63/reward-routine-automator/releases). Every branch README lists all its old releases.
 
