@@ -5,6 +5,8 @@ Build 4. Plain JavaScript, ES modules, no build step.
 Source in this branch: `src-froyo/` (version **5.1.1**).
 Full feature list: [FEATURES.md](FEATURES.md) (shared README of the whole project, kept as it was).
 
+Older name(s) of this build: [the meow 5.x](https://github.com/entropy63/reward-routine-automator/tree/release/the-meow) (confirmed).
+
 Back to [all codenames](https://github.com/entropy63/reward-routine-automator/tree/main).
 
 ## Releases (newest first)
