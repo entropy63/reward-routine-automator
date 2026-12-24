@@ -2,7 +2,7 @@
 
 8.0.3: Settings visual fixes.
 - Segmented buttons (Mode, Close opened tabs, streaks) and the Backup buttons use the popup font again; "Per step" no longer wraps.
-- Scheduled time no longer runs off the right edge (AM/PM was cut off); it wraps under its label when tight.
+- Scheduled time no longer runs off the right edge (AM/PM was cut off on Windows' wider font); the label keeps its width, the fields are a little narrower, and the control wraps under the label if it still does not fit.
 - Sliders (Brightness, Glass blur) have a dark-safe track with an accent fill instead of a white end.
 - Accent colours sit in two even rows of four.
 - Less empty space under each card title; the note under "Sync goal with Bing" uses hint size and spacing; 12px of space above "Export diagnostics" and above the drag lists (Tabs, Steps, Query sources).
