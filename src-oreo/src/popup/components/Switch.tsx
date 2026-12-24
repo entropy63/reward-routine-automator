@@ -9,11 +9,13 @@ export function Switch({
   onChange,
   label,
   id,
+  disabled,
 }: {
   checked: boolean
   onChange: (next: boolean) => void
   label?: string
   id?: string
+  disabled?: boolean
 }) {
   return (
     <button
@@ -22,6 +24,8 @@ export function Switch({
       aria-checked={checked}
       aria-label={label}
       id={id}
+      disabled={disabled}
+      title={disabled ? 'At least one tab stays visible' : undefined}
       className={`switch${checked ? ' on' : ''}`}
       onClick={() => onChange(!checked)}
     >

@@ -12,7 +12,7 @@ import {
 // the part that has to be right: every case below is a tab that must survive,
 // or one that must not.
 
-const DASHBOARD = 'dashboard.html'
+const DASHBOARD = 'chrome-extension://abc/dashboard.html'
 
 const base = (): SweepOptions => ({ keepIds: [], keepPinned: true, dashboardMatch: DASHBOARD })
 

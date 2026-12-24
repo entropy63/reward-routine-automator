@@ -5,7 +5,7 @@ import type { RunRecord, RunState } from './storage.ts'
 // account balances never enter this report, even if old stored logs hold them.
 export function diagnosticReport(version: string, state: RunState | undefined, history: RunRecord[] | undefined) {
   const stepIds = ['stats', 'stats/full', 'stats/search', 'claim', 'dailySet', 'keepEarning', 'search', 'imageSearch', 'routine']
-  const outcomes = ['started', 'action-finished', 'failed', 'skipped', 'paused', 'resumed', 'submitted', 'retry', 'observed', 'completed', 'incomplete', 'unknown', 'cancelled']
+  const outcomes = ['started', 'action-finished', 'failed', 'skipped', 'paused', 'resumed', 'submitted', 'retry', 'observed', 'completed', 'incomplete', 'unknown', 'cancelled', 'interrupted']
   return {
     format: 'gingerbread-diagnostics', schemaVersion: 1, version, createdAt: new Date().toISOString(),
     running: { batch: Boolean(state?.batch), routine: Boolean(state?.routine), paused: Boolean(state?.pause),

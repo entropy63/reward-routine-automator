@@ -16,7 +16,7 @@ function harness(skuResults: any[] = []) {
   const catalogCards = () => {}, skuValues = () => {}
   const context = createContext({ console, URL, Date, Promise, Array, Object, Set, Map, Number, String, Math,
     KEYS: new Proxy({}, { get: (_t, key) => key }), READ_RUN_GUARDS: { redeem: false },
-    beginActivity: async () => 1, endActivity: async () => {}, currentStopEpoch: async () => 1,
+    beginActivity: async () => 1, endActivity: async () => {}, currentStopEpoch: async () => 1, readRunState: async () => ({ batch: null, routine: null, activity: null }),
     holdKeepAlive: () => {}, releaseKeepAlive: () => {}, sleep: async () => {},
     getSettings: async () => ({ keepPinnedTabs: true }), saveSettings: async () => ({}),
     withDeadline: (work: Promise<any>) => work,

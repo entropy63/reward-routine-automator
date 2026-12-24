@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { motion, Reorder } from 'framer-motion'
 import type { Appearance, BackgroundStyle, Settings as SettingsShape, StepId, StreakMode, TabCloseMode, ThemeName } from '../../shared/settings.ts'
@@ -13,6 +13,7 @@ import { Switch } from '../components/Switch.tsx'
 import { Segmented } from '../components/Segmented.tsx'
 import { NumberField } from '../components/NumberField.tsx'
 import { Slider } from '../components/Slider.tsx'
+import { TimeField } from '../components/TimeField.tsx'
 import { BackupCard } from '../components/BackupCard.tsx'
 import { OPEN_KEY, SECTION_TITLE, parseOpen, serializeOpen, summarize } from './settings-sections.ts'
 import type { SectionId } from './settings-sections.ts'
@@ -20,7 +21,6 @@ import type { SectionId } from './settings-sections.ts'
 // The popup's tabs, in the sectionOrder the layout editor arranges.
 const SECTION_LABELS: Record<string, string> = {
   today: 'Today',
-  runNow: 'Run',
   redeem: 'Redeem',
   activity: 'Activity',
 }
@@ -78,13 +78,19 @@ function Row({
 
 export function Settings({
   settings,
-  save,
+  save: saveRaw,
   motionOn,
 }: {
   settings: SettingsShape
   save: (patch: Partial<SettingsShape>) => Promise<SettingsShape>
   motionOn: boolean
 }) {
+  // Every control saves through here, so a refused save is always shown.
+  const [saveError, setSaveError] = useState('')
+  const save = (patch: Partial<SettingsShape>): void => {
+    saveRaw(patch).then(() => setSaveError(''), (e) => setSaveError(e instanceof Error ? e.message : 'The change could not be saved.'))
+  }
+
   // A boolean toggle helper: the computed key needs the cast to land as a
   // Partial<Settings> rather than a plain string-keyed record.
   const toggle = (key: keyof SettingsShape, next: boolean) => save({ [key]: next } as Partial<SettingsShape>)
@@ -130,9 +136,14 @@ export function Settings({
   // falls back to the 09:00 default rather than NaN.
   const scheduledMinutes = parseTimeOfDay(settings.scheduledRunTime) ?? 9 * 60
   const schedFace = to12Hour(scheduledMinutes)
-  const saveScheduledTime = (h: number, m: number, mer: Meridiem): void => {
-    const h24 = from12Hour(h, m, mer)
-    void save({ scheduledRunTime: `${String(Math.floor(h24 / 60)).padStart(2, '0')}:${String(h24 % 60).padStart(2, '0')}` })
+  // The latest face, ahead of storage: a typed hour saves on blur, and a quick
+  // AM/PM press right after it must build on that hour, not the stored one.
+  const face = useRef(schedFace)
+  useEffect(() => { face.current = to12Hour(parseTimeOfDay(settings.scheduledRunTime) ?? 9 * 60) }, [settings.scheduledRunTime])
+  const saveScheduledTime = (patch: Partial<{ hour: number; minute: number; meridiem: Meridiem }>): void => {
+    face.current = { ...face.current, ...patch }
+    const h24 = from12Hour(face.current.hour, face.current.minute, face.current.meridiem)
+    save({ scheduledRunTime: `${String(Math.floor(h24 / 60)).padStart(2, '0')}:${String(h24 % 60).padStart(2, '0')}` })
   }
 
   // The drag-reorder lists read the saved order through the same normalization
@@ -142,10 +153,15 @@ export function Settings({
   const stepOrder = slotMissingDefaults(settings.startupOrder, DEFAULT_SETTINGS.startupOrder)
   const sourceOrder = slotMissingDefaults(settings.querySourceOrder, DEFAULT_QUERY_SOURCE_ORDER)
   const sectionOrder = slotMissingDefaults(settings.sectionOrder, DEFAULT_SETTINGS.sectionOrder)
+  // The old Run tab stays in the saved order for backups, but it is not a tab.
+  const shownSections = sectionOrder.filter((id) => id in SECTION_LABELS)
+  // The last visible tab cannot be hidden: it is the way out of Settings.
+  const visibleSections = shownSections.filter((id) => !settings.hiddenSections.includes(id))
 
 
   return (
     <motion.div className="view" variants={viewVariants} initial={motionOn ? 'initial' : false} animate="enter" exit={motionOn ? 'exit' : undefined}>
+      {saveError && <p className="rb-note rb-note--error small" role="alert">{saveError}</p>}
       {section('appearance', <PaletteIcon />, (
         <>
         <div className="set-subhead">Look</div>
@@ -307,7 +323,7 @@ export function Settings({
               value={schedFace.hour}
               min={1}
               max={12}
-              onCommit={(h) => saveScheduledTime(h, schedFace.minute, schedFace.meridiem)}
+              onCommit={(hour) => saveScheduledTime({ hour })}
               ariaLabel="Scheduled hour"
             />
             <span className="field-sep">:</span>
@@ -315,7 +331,7 @@ export function Settings({
               value={schedFace.minute}
               min={0}
               max={59}
-              onCommit={(m) => saveScheduledTime(schedFace.hour, m, schedFace.meridiem)}
+              onCommit={(minute) => saveScheduledTime({ minute })}
               ariaLabel="Scheduled minute"
             />
             <Segmented<Meridiem>
@@ -325,7 +341,7 @@ export function Settings({
                 { value: 'AM', label: 'AM' },
                 { value: 'PM', label: 'PM' },
               ]}
-              onChange={(mer) => saveScheduledTime(schedFace.hour, schedFace.minute, mer)}
+              onChange={(meridiem) => saveScheduledTime({ meridiem })}
             />
           </span>
         </Row>
@@ -334,7 +350,7 @@ export function Settings({
           <Switch checked={settings.quietHoursEnabled} onChange={(v) => toggle('quietHoursEnabled', v)} label="Quiet hours" />
         </Row>
         {settings.quietHoursEnabled && <Row label="Quiet window" sub hint="Your local time; may cross midnight">
-          <span className="field-inline"><input className="backup-time" type="time" aria-label="Quiet hours start" value={settings.quietHoursStart} onChange={(event) => event.target.value && save({ quietHoursStart: event.target.value })} /><span>to</span><input className="backup-time" type="time" aria-label="Quiet hours end" value={settings.quietHoursEnd} onChange={(event) => event.target.value && save({ quietHoursEnd: event.target.value })} /></span>
+          <span className="field-inline"><TimeField ariaLabel="Quiet hours start" value={settings.quietHoursStart} onCommit={(v) => save({ quietHoursStart: v })} /><span>to</span><TimeField ariaLabel="Quiet hours end" value={settings.quietHoursEnd} onCommit={(v) => save({ quietHoursEnd: v })} /></span>
         </Row>}
         <div className="set-subhead">Routine steps — drag to reorder</div>
         <Reorder.Group
@@ -526,7 +542,7 @@ export function Settings({
           <Switch checked={settings.restockWatcherEnabled} onChange={(v) => toggle('restockWatcherEnabled', v)} label="Watch for restocks" />
         </Row>
         {settings.restockWatcherEnabled && <Row label="Check every" sub hint="Minutes; quiet hours apply">
-          <NumberField value={settings.restockIntervalMin} min={15} max={1440} suffix="min" onCommit={(n) => save({ restockIntervalMin: n })} ariaLabel="Restock check interval" />
+          <NumberField value={settings.restockIntervalMin} min={30} max={1440} suffix="min" onCommit={(n) => save({ restockIntervalMin: n })} ariaLabel="Restock check interval" />
         </Row>}
         </>
       ))}
@@ -537,12 +553,12 @@ export function Settings({
         <p className="muted small">Tabs — drag to reorder; hide the ones you don't use.</p>
         <Reorder.Group
           axis="y"
-          values={sectionOrder}
-          onReorder={(next: string[]) => save({ sectionOrder: next })}
+          values={shownSections}
+          onReorder={(next: string[]) => save({ sectionOrder: [...next, ...sectionOrder.filter((id) => !next.includes(id))] })}
           className="reorder-list"
           data-escape-hold={reordering ? '' : undefined}
         >
-          {sectionOrder.map((id) => {
+          {shownSections.map((id) => {
             const label = SECTION_LABELS[id] || id
             const hidden = settings.hiddenSections.includes(id)
             return (
@@ -558,6 +574,7 @@ export function Settings({
                 <span className={`set-label${hidden ? ' set-label--hidden' : ''}`}>{label}</span>
                 <Switch
                   checked={!hidden}
+                  disabled={!hidden && visibleSections.length === 1}
                   onChange={(v) => {
                     const next = v
                       ? settings.hiddenSections.filter((s) => s !== id)
@@ -574,7 +591,7 @@ export function Settings({
           <Switch checked={settings.refreshStatsOnPopupOpen} onChange={(v) => toggle('refreshStatsOnPopupOpen', v)} label="Refresh stats on open" />
         </Row>
         <Row label="Popup height" hint="0 = default (560); 240–600 fixes it">
-          <NumberField value={settings.popupHeight} min={0} max={600} step={20} suffix="px" onCommit={(n) => save({ popupHeight: n })} ariaLabel="Popup height" />
+          <NumberField value={settings.popupHeight} min={0} max={600} step={20} suffix="px" onCommit={(n) => save({ popupHeight: n > 0 && n < 240 ? 240 : n })} ariaLabel="Popup height" />
         </Row>
         <div className="set-subhead">Keyboard</div>
         <Row label="Enable shortcuts" hint="Alt+Shift+R runs, Alt+Shift+X stops, Alt+Shift+P pauses or resumes. Change keys at chrome://extensions/shortcuts.">
@@ -607,7 +624,7 @@ export function Settings({
         <Row label="Developer options" hint="Extra tools in the … menu">
           <Switch checked={settings.developerOptionsEnabled} onChange={(v) => toggle('developerOptionsEnabled', v)} label="Developer options" />
         </Row>
-        <Row label="Experimental features" hint="Adds the Coupons button to the Run tab">
+        <Row label="Experimental features" hint="Adds the Coupons button to … > Run options">
           <Switch checked={settings.experimentalFeatures} onChange={(v) => toggle('experimentalFeatures', v)} label="Experimental features" />
         </Row>
         </>

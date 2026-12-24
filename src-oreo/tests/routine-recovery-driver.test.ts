@@ -356,7 +356,7 @@ test('Stop after completion commit suppresses finish presentation and tab cleanu
 
 test('finishing activity owns the interval after consuming the routine', async () => {
   const h = harness({ readings: [makeStats('60/60', '1/1')] })
-  await h.call('const savedLocal = getLocal; let readsOfStats = 0; let denied = false; getLocal = async key => { const result = await savedLocal(key); if (key === "lastStats" && ++readsOfStats === 2) { try { await beginActivity("Other task") } catch { denied = true } } return result }')
+  await h.call('const savedLocal = getLocal; let readsOfStats = 0; let denied = false; getLocal = async key => { const result = await savedLocal(key); if (key === "lastStats" && ++readsOfStats === 3) { try { await beginActivity("Other task") } catch { denied = true } } return result }')
   await h.finish()
   assert.equal(await h.call('denied'), true)
   assert.equal(h.stored().activity, null)

@@ -94,6 +94,7 @@ export function OrdersTile({ seat, ...rest }: TileProps) {
   const { value: doc } = useStorageValue<OrdersDoc | null>('local', KEYS.lastOrders, null)
   const { value: log } = useStorageValue<LogRow | null>('local', KEYS.lastOrdersLog, null)
   const [syncing, setSyncing] = useState(false)
+  const [syncError, setSyncError] = useState('')
   // Which button is running — the label rides it, and the safety timeout is
   // longer for a full rescan (every dialog re-opened, even orders already
   // stored with codes).
@@ -109,7 +110,13 @@ export function OrdersTile({ seat, ...rest }: TileProps) {
     setSyncMode(mode)
     setSyncing(true)
     setSyncMarker({ at: doc?.at ?? 0, detail: log?.detail ?? '' })
-    sendMessage({ type: 'SYNC_ORDERS', forceAll: mode === 'all' })
+    setSyncError('')
+    sendMessage({ type: 'SYNC_ORDERS', forceAll: mode === 'all' }).then((r) => {
+      if (r.ok) return
+      setSyncing(false)
+      setSyncMarker(null)
+      setSyncError(r.error || 'The sync could not start.')
+    })
   }
 
   useEffect(() => {
@@ -171,6 +178,7 @@ export function OrdersTile({ seat, ...rest }: TileProps) {
       }
       {...rest}
     >
+      {syncError && <p className="dash-muted" role="alert">{syncError}</p>}
       {orders.length ? (
         <>
           {/* Every row, scrolling inside the tile (user request, 2026-09-09:

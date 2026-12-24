@@ -180,9 +180,7 @@ export function Redeem({
               // One burst refreshes both halves of the card: the stats read
               // (the balance the verdict needs) and the redeem watch (the
               // amounts and the detail URL), same as src-donut's Refresh.
-              send({ type: 'REFRESH_STATS' }).then(() => {
-                send({ type: 'REFRESH_REDEEM' }).then(() => setNote(''))
-              })
+              send({ type: 'REFRESH_STATS', redeem: true }).then(() => setNote(''))
             }}
           >
             Refresh

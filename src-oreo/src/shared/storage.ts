@@ -282,6 +282,8 @@ export interface RoutineState {
   recoveryRound?: number
   recoveryProgress?: Record<string, number>
   recovering?: boolean
+  /** Only some of the enabled steps were chosen, so it never counts as the day's routine. */
+  partial?: boolean
   ownerUntilAt?: number
   startedAt?: number
   historyId?: string
@@ -344,6 +346,7 @@ export const KEYS = {
   lastStats: 'lastStats',
   lastRoutineDay: 'lastRoutineDay',
   lastScheduledDay: 'lastScheduledDay',
+  scheduleArmed: 'scheduleArmed',
   lastQuery: 'lastQuery',
   pointsHistory: 'pointsHistory',
   streakHistory: 'streakHistory',

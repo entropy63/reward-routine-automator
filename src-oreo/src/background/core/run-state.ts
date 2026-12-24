@@ -100,6 +100,7 @@ export async function readRunState(): Promise<RunState> {
         ...(Number.isFinite(stored.routine.recoveryRound) ? { recoveryRound: Math.max(0, Math.min(2, Math.floor(stored.routine.recoveryRound))) } : {}),
         ...(isPlainObject(stored.routine.recoveryProgress) ? { recoveryProgress: Object.fromEntries(Object.entries(stored.routine.recoveryProgress).filter(([, value]) => Number.isFinite(value))) as Record<string, number> } : {}),
         ...(stored.routine.recovering === true ? { recovering: true } : {}),
+        ...(stored.routine.partial === true ? { partial: true } : {}),
         ...(Number.isFinite(stored.routine.ownerUntilAt) ? { ownerUntilAt: Math.max(0, stored.routine.ownerUntilAt) } : {}),
         ...(Number.isFinite(stored.routine.startedAt) ? { startedAt: Math.max(0, stored.routine.startedAt) } : {}),
         ...(typeof stored.routine.historyId === 'string' ? { historyId: stored.routine.historyId.slice(0, 100) } : {}),
@@ -224,8 +225,22 @@ export async function isStaleBatch(runId: number): Promise<boolean> {
 // the document's batch field, so a concurrent manual activity must neither
 // clobber it on the way in nor clear it on the way out.
 
+// An activity lives only as long as the worker doing it. One saved by a worker
+// that is gone (browser closed mid-read) would block every later run, so the
+// next worker drops it before it takes any work. "Finishing routine" is left
+// for reconcileRunRecord, which also closes that run's history entry.
+let startedHere = false
+export async function clearDeadActivity(): Promise<void> {
+  const { activity } = await readRunState()
+  if (startedHere || !activity || activity.label === 'Finishing routine') return
+  await updateRunState((state) => {
+    if (!startedHere && state.activity && state.activity.label !== 'Finishing routine') state.activity = null
+  })
+}
+
 export async function beginActivity(label: string): Promise<number> {
   let epoch = 0
+  startedHere = true
   await updateRunState((state) => {
     if (state.activity && state.activity.label !== label) throw new Error(`Busy: ${state.activity.label}`)
     if (!state.batch) state.activity = { label }
@@ -249,7 +264,7 @@ export async function endActivity(label: string): Promise<void> {
 // let a stopped routine sweep its stashed tabs. Returns the consumed routine,
 // or null when none is live (the no-op every caller wants after a stop:
 // stopAllActivity already nulled it).
-export function consumeRoutine(expectedEpoch?: number): Promise<RoutineState | null> {
+export function consumeRoutine(expectedEpoch?: number, markDay = true): Promise<RoutineState | null> {
   const run = writeChain.then(async () => {
     const state = await readRunState()
     if (!state.routine || state.pause || (expectedEpoch != null && state.stopEpoch !== expectedEpoch)) return null
@@ -260,7 +275,7 @@ export function consumeRoutine(expectedEpoch?: number): Promise<RoutineState | n
     // A Stop queued before this operation prevents both; one queued after it
     // cancels presentation/cleanup but does not erase a completed routine.
     await chrome.storage.local.set({ [KEYS.runState]: state,
-      ...(expectedEpoch != null ? { [KEYS.lastRoutineDay]: consumed.startDay || localDayKey() } : {}) })
+      ...(expectedEpoch != null && markDay && !consumed.partial ? { [KEYS.lastRoutineDay]: consumed.startDay || localDayKey() } : {}) })
     return consumed
   })
   writeChain = run.catch(() => {})

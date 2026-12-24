@@ -15,6 +15,7 @@ import { useStats } from '../../../popup/hooks/useStats.ts'
 import { usePointsHistory } from '../../../popup/hooks/useStats.ts'
 import { useLastCoupons } from '../../../popup/hooks/useRedeem.ts'
 import { PointsRing } from '../../../popup/components/PointsRing.tsx'
+import { useNow } from '../../../popup/today/useNow.ts'
 import { useCountUp } from '../../../popup/lib/useCountUp.ts'
 import { formatNumber, signed, displayPoints } from '../../../popup/lib/format.ts'
 import { progressPair, statsAreCurrent } from '../../../background/pure/verdicts.ts'
@@ -41,8 +42,11 @@ export function BalanceTile({ seat, ...rest }: TileProps) {
   const available = parsePoints(stats?.availablePoints)
   const shown = useCountUp(available, animate)
   const balanceText = shown == null ? '—' : formatNumber(shown)
-  const pair = progressPair(stats?.searchPoints)
+  // Re-checked every minute, so a dashboard left open notices midnight.
+  useNow(true, 60_000)
   const fresh = statsAreCurrent(stats)
+  const pair = fresh ? progressPair(stats?.searchPoints) : null
+  const [refreshError, setRefreshError] = useState('')
   const delta = earnedToday(history, localDayKey())
 
   // The Stamp-bonus star count ("3/12") and this month's own points, summed
@@ -78,9 +82,9 @@ export function BalanceTile({ seat, ...rest }: TileProps) {
           onClick={() => {
             setRefreshing(true)
             // One burst, both reads — the same pair the popup's Refresh fires.
-            sendMessage({ type: 'REFRESH_STATS' }).then(() =>
-              sendMessage({ type: 'REFRESH_REDEEM' }).then(() => setRefreshing(false)),
-            )
+            sendMessage({ type: 'REFRESH_STATS', redeem: true })
+              .then((r) => setRefreshError(r.ok ? '' : r.error || 'The refresh could not start.'))
+              .finally(() => setRefreshing(false))
           }}
         >
           {refreshing ? 'Refreshing…' : 'Refresh'}
@@ -111,7 +115,7 @@ export function BalanceTile({ seat, ...rest }: TileProps) {
         <PointsRing done={pair ? pair[0] : null} total={pair ? pair[1] : null} label="search points" animate={animate} />
       </div>
       <div className="dash-status">
-        <span>{fresh ? 'Updated today' : 'Refresh to update'}</span>
+        <span role="status">{refreshError || (fresh ? 'Updated today' : 'Refresh to update')}</span>
         <span>{runText}</span>
       </div>
       <div className="dash-tiles">

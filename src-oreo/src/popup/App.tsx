@@ -97,9 +97,11 @@ export function App() {
   // settings for backup compatibility). If today's own tab is ever hidden or
   // the current tab goes away, fall back to the first visible one so the stage
   // is never empty. Settings is always the last dock slot.
-  const visibleTabs = slotMissingDefaults(settings.sectionOrder, DEFAULT_SETTINGS.sectionOrder).filter(
+  const wantedTabs = slotMissingDefaults(settings.sectionOrder, DEFAULT_SETTINGS.sectionOrder).filter(
     (id) => id in TAB_LABELS && !settings.hiddenSections.includes(id),
   ) as Tab[]
+  // Everything hidden (possible in older settings): keep Today, the way out.
+  const visibleTabs: Tab[] = wantedTabs.length ? wantedTabs : ['today']
   // The menu can open the board editor even when Today is hidden from the
   // navigation. Closing the editor restores the saved tab visibility.
   const activeTab: Tab = widgetEditing && !overlay ? 'today' : visibleTabs.includes(tab) ? tab : visibleTabs[0] || 'today'

@@ -48,6 +48,13 @@ const FRESH_AT_WINDOW_MS = 120000
 // tail on finish (a random midday batch must not trigger the routine).
 let startingBatch: Promise<void> | null = null
 let finishingBatch = false
+let finishingEpoch = 0
+
+// Stop pressed while the last batch was still checking its result: say so,
+// instead of accepting a new search and then doing nothing.
+async function refuseWhileStopping(): Promise<void> {
+  if ((await currentStopEpoch()) !== finishingEpoch) throw new Error('The last search is still stopping. Try again in a moment.')
+}
 
 async function pauseSearchSetup(epoch: number): Promise<boolean> {
   if (!(await pauseBoundary())) return false
@@ -69,7 +76,7 @@ export async function currentPointsPerSearch(): Promise<number> {
 }
 
 export function startSearchBatch(opts: { count?: number; prowl?: boolean; continuation?: boolean } = {}): Promise<void> {
-  if (finishingBatch && !opts.continuation) return Promise.resolve()
+  if (finishingBatch && !opts.continuation) return refuseWhileStopping()
   if (startingBatch) return startingBatch
   startingBatch = startBatch(opts).finally(() => { startingBatch = null })
   return startingBatch
@@ -78,7 +85,7 @@ export function startSearchBatch(opts: { count?: number; prowl?: boolean; contin
 async function startBatch(opts: { count?: number; prowl?: boolean; continuation?: boolean }): Promise<void> {
   const running = await readRunState()
   const myEpoch = running.stopEpoch
-  if (finishingBatch && !opts.continuation) return
+  if (finishingBatch && !opts.continuation) return refuseWhileStopping()
   if (running.batch && !opts.continuation) return
   if (await currentStopEpoch() !== myEpoch) return
   if (!opts.continuation && await pauseSearchSetup(running.stopEpoch)) return
@@ -291,6 +298,7 @@ async function failSearchAttempt(runId: number, attemptId: number, reason: strin
     : `Search retry scheduled; unfinished search was not counted: ${reason}`, false)
   if ((await currentStopEpoch()) !== epoch || await isStaleBatch(runId)) return
   if (!exhausted) { scheduleBeat(5000, () => { void tick().catch(console.warn) }); return }
+  finishingEpoch = epoch
   finishingBatch = true
   try {
     if (await isStaleBatch(runId)) return
@@ -510,6 +518,7 @@ async function finishBatch(prowl: boolean, runId: number): Promise<void> {
   // Keep both the watchdog and a hold until verification has completed. The
   // persisted remaining=0 lets a revived worker finish rather than search again.
   holdKeepAlive()
+  finishingEpoch = myEpoch
   finishingBatch = true
   try {
     // The verification loop: a right-sized batch re-reads what it reached and

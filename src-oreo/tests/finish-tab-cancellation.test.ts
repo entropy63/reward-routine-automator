@@ -15,6 +15,7 @@ function harness(stopAt?: 'query' | 'get' | 'window-query' | 'window-get') {
     getSettings: async () => ({ keepPinnedTabs: true }),
     readRunState: async () => ({ stopEpoch: epoch, batch: null }),
     chrome: {
+      runtime: { getURL: (path: string) => `chrome-extension://fixture/${path}` },
       tabs: {
         query: async (options: any) => {
           if (stopAt === (options.windowId ? 'window-query' : 'query')) epoch++

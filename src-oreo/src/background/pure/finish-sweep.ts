@@ -34,9 +34,16 @@ export function isBingRewardsUrl(url: string | null | undefined): boolean {
 }
 
 // The dashboard test the Clear-tabs sweep already applies, lifted so the
-// 'dashboard.html' rule is spelled in exactly one place.
+// rule is spelled in exactly one place. `dashboardMatch` is the extension's own
+// full dashboard address: any site can have a page called dashboard.html.
 export function isDashboardUrl(url: string | null | undefined, dashboardMatch: string): boolean {
-  return typeof url === 'string' && url.includes(dashboardMatch)
+  return typeof url === 'string' && url.startsWith(dashboardMatch)
+}
+
+// An open Rewards redeem page may be waiting for the user's own final confirm.
+export function isRedeemPage(url: string | null | undefined): boolean {
+  if (!isBingRewardsUrl(url)) return false
+  try { return new URL(url as string).pathname.startsWith('/redeem/') } catch { return false }
 }
 
 export interface SweepOptions {
@@ -65,6 +72,7 @@ export function pickFinishSweep(tabs: TabLike[], opts: SweepOptions): number[] {
     // and only pendingUrl while it is still loading.
     if (isDashboardUrl(tab.url, opts.dashboardMatch)) continue
     if (isDashboardUrl(tab.pendingUrl, opts.dashboardMatch)) continue
+    if (isRedeemPage(tab.url) || isRedeemPage(tab.pendingUrl)) continue
     // Same for Bing: a tab on its way to a search reports the destination in
     // pendingUrl before url catches up.
     if (isBingRewardsUrl(tab.url) || isBingRewardsUrl(tab.pendingUrl)) doomed.push(tab.id)

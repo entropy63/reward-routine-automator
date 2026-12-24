@@ -106,6 +106,7 @@ export function RedeemBrowser({
     setConfirm(null)
     setNote('Opening the page — Redeem now is pressed there, nothing else.')
     send({ type: 'REDEEM_ITEM', href: row.href, label: row.label, title: titleOf(open, row), pts: row.points })
+      .then((r) => { if (!r.ok) setNote((r.error as string) || 'The page could not be opened.', true) })
   }
 
   return (

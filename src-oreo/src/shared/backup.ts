@@ -21,7 +21,7 @@ const plain = (value: unknown): value is Data => value !== null && typeof value 
 const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value)
 const shortString = (value: unknown, max = 2000) => typeof value === 'string' && value.length <= max
 const STEPS = ['stats', 'claim', 'dailySet', 'keepEarning', 'search', 'imageSearch']
-const OUTCOMES = ['started', 'skipped', 'paused', 'resumed', 'action-finished', 'failed', 'completed', 'incomplete', 'unknown', 'cancelled', 'retry', 'submitted', 'observed']
+const OUTCOMES = ['started', 'skipped', 'paused', 'resumed', 'action-finished', 'failed', 'completed', 'incomplete', 'unknown', 'cancelled', 'retry', 'submitted', 'observed', 'interrupted']
 const storedSettings = (value: unknown): Data => {
   if (value === undefined) return {}
   if (!plain(value)) throw new Error('Saved settings could not be read safely. Try again before restoring.')

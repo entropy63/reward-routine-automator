@@ -46,10 +46,11 @@ export async function ensureProwlScheduled(): Promise<void> {
     await drawAndArm()
     return
   }
-  // The window moved: keep the wait only if it still lands inside it.
-  const [lo, hi] = prowlWindowMs(settings.prowlMinIntervalMin, settings.prowlMaxIntervalMin)
+  // Redraw only a wait longer than the window allows. A short wait is just one
+  // that is nearly over: redrawing those meant a prowl almost never fired.
+  const [, hi] = prowlWindowMs(settings.prowlMinIntervalMin, settings.prowlMaxIntervalMin)
   const waitMs = existing.scheduledTime - Date.now()
-  if (waitMs < lo - 5000 || waitMs > hi + 5000) {
+  if (waitMs > hi + 5000) {
     await drawAndArm()
   }
 }

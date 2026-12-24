@@ -11,7 +11,7 @@
 // steps stay with the user (the tab is foreground and never closed by us).
 // Nothing here has been run against the live site; see the report.
 
-import { beginActivity, endActivity, currentStopEpoch } from '../core/run-state.ts'
+import { beginActivity, endActivity, currentStopEpoch, readRunState } from '../core/run-state.ts'
 import { sleep } from '../core/delays.ts'
 import { closeTabs, waitForTabComplete } from '../core/tabs.ts'
 import { holdKeepAlive, releaseKeepAlive } from '../core/keepalive.ts'
@@ -203,6 +203,16 @@ async function collectItem(href: string, refresh: boolean): Promise<ItemRead> {
   const doc = await emptyDoc()
   const cached = doc.details[key]
   if (!refresh && detailFresh(cached, Date.now())) return { ok: true, detail: cached, cached: true }
+
+  // Reads would take turns with a routine's own steps and break them, so an
+  // item waits only behind another redeem read.
+  if (!READ_RUN_GUARDS.redeem) {
+    const state = await readRunState()
+    if (state.batch || state.routine || state.activity) {
+      const error = 'Finish or stop the current run first, then open this again.'
+      return cached ? { ok: true, detail: cached, cached: true, error } : { ok: false, error }
+    }
+  }
 
   const detail = await ownedRead('Redeem item', url, async (tabId, live) => {
     await live()

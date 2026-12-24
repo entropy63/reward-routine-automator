@@ -452,6 +452,7 @@ async function runStartupSequenceOwned(
         startDay: localDayKey(), pendingSteps: [], pendingTabs: [], skipped: [], enabledSteps: queue,
         ownerUntilAt: Date.now() + ORIGINAL_STEP_LEASE_MS,
         startedAt: Date.now(), historyId, recoveryActions: 0,
+        ...(selectedSteps ? { partial: true } : {}),
       }
       if (state.activity?.label === 'Preparing routine') state.activity = null
     }
@@ -756,7 +757,11 @@ async function verifyAndFinishRoutine(): Promise<void> {
   // stashed tabs.
   await chrome.alarms.clear(ROUTINE_RECOVERY_ALARM)
   if ((await currentStopEpoch()) !== myEpoch || await pauseBoundary()) return
-  const consumed = await consumeRoutine(myEpoch)
+  // Signed out or offline: no page answered at the final check, so the day is
+  // not marked done and a later start tries again.
+  const lastRead = await getLocal<Stats>(KEYS.lastStats)
+  const answered = finalReadStartedAt > 0 && Number(lastRead?.at) >= finalReadStartedAt
+  const consumed = await consumeRoutine(myEpoch, answered)
   if (!consumed) return
 
   // Only a live routine gets this far, i.e. a routine truly finished (inline

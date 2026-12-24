@@ -1,3 +1,4 @@
+import { statsAreCurrent } from '../../background/pure/verdicts.ts'
 import { sendMessage } from '../../shared/messages.ts'
 import { localDayKey } from '../../background/core/day.ts'
 import type { Stats, StockNews } from '../../shared/storage.ts'
@@ -32,7 +33,7 @@ export function Banners({ stats, preview }: { stats: Stats | null; preview: bool
   const restock = useRestockNews()
   const soldOut = useSoldOutNews()
   const match = String(stats?.activities?.bingApp || '').match(/(\d+)\s*\/\s*(\d+)\s*$/)
-  const appStalled = preview || (!!match && Number(match[1]) === 0 && Number(match[2]) > 0)
+  const appStalled = preview || (statsAreCurrent(stats) && !!match && Number(match[1]) === 0 && Number(match[2]) > 0)
   return <div className="banners">
     <UpdateBanner />
     {appStalled && <DismissibleNotice key={preview ? 'preview' : 'live'} kind="bingApp" fingerprint={localDayKey()} preview={preview}

@@ -55,8 +55,10 @@ export function Today({ settings, stats, history, motionOn, editing, onEditingCh
   const streakHistory = useStreakHistory()
   const available = parsePoints(stats?.availablePoints)
   const shown = useCountUp(available, motionOn)
-  const pair = progressPair(stats?.searchPoints)
+  const readPair = progressPair(stats?.searchPoints)
   const fresh = statsAreCurrent(stats)
+  // Yesterday's 90/90 says nothing about today.
+  const pair = fresh ? readPair : null
   const delta = earnedToday(history, localDayKey())
   const { target: goal, label: goalLabel } = effectiveGoal(settings)
   const perDay = trendPerDay(history)

@@ -273,3 +273,4 @@
 .set-row:has(.backup-time) .field-inline { flex-wrap: wrap; justify-content: flex-end; }
 /* 8.1.1: the first note of a section never sits on the header line. */
 .view .set-body > .backup-card > .set-hint:first-child { margin-top: var(--sp-3); }
+.switch:disabled { opacity: 0.45; cursor: not-allowed; }

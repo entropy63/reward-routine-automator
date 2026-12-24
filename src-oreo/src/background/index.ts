@@ -23,7 +23,7 @@
 // (the routine once a day at the user-specified time), the redeem/coupons
 // runs, and the core loop's messages.
 
-import { stopAllActivity, readRunState } from './core/run-state.ts'
+import { stopAllActivity, readRunState, clearDeadActivity } from './core/run-state.ts'
 import { DEFAULT_SETTINGS, getSettings } from '../shared/settings.ts'
 import type { Settings } from '../shared/settings.ts'
 import { cancelBeats, SEARCH_ALARM } from './core/alarms.ts'
@@ -55,7 +55,7 @@ import { claimCoupons } from './readers/coupons.ts'
 import { requestPause, resumeActivity, previewRemaining, runRemaining } from './routine/controls.ts'
 import { cancelActiveRun, reconcileRunRecord } from './core/run-history.ts'
 import { ensureRestockScheduled, restockFire, RESTOCK_ALARM } from './routine/restock.ts'
-import { postponeRoutine, cancelPostpone, runPostponedIfDue, POSTPONED_ALARM } from './routine/scheduled.ts'
+import { postponeRoutine, cancelPostpone, deferStartup, runPostponedIfDue, POSTPONED_ALARM } from './routine/scheduled.ts'
 import { runManualClaim } from './readers/claim.ts'
 import { probeRewardsApi } from './readers/api-probe.ts'
 import { openDailySetOnRewardsDashboard, openKeepEarningActivities } from './readers/rewards-section.ts'
@@ -66,6 +66,9 @@ import { createTaskAdmission } from './core/task-admission.ts'
 import { withActivityLock } from '../shared/activity-lock.ts'
 import { shouldHandleCommand } from './pure/shortcuts.ts'
 import { ensureRecoveryWatchdogs } from './core/recovery-watchdogs.ts'
+
+// Before anything else: drop an activity left by a worker that is gone.
+const ready = clearDeadActivity().catch((e) => console.warn('Leftover activity check failed:', e))
 
 // Install/update: seed the settings defaults (a stored settings blob wins,
 // key by key) and clear anything run-shaped the previous version left —
@@ -84,7 +87,16 @@ chrome.runtime.onInstalled.addListener(async () => {
 // The startup sequence: whatever order settings.startupOrder holds.
 chrome.runtime.onStartup.addListener(async () => {
   await wakeWork
-  await withActivityLock(() => runStartupSequence())
+  try {
+    await withActivityLock(async () => {
+      const state = await readRunState()
+      if (state.batch || state.activity) { await deferStartup(); return }
+      await runStartupSequence()
+    })
+  } catch (e) {
+    console.warn('Startup run deferred:', e)
+    await deferStartup()
+  }
 })
 
 // The prowl's arming, on every worker wake: idempotent (only creates the
@@ -103,7 +115,7 @@ ensureRestockScheduled().catch((e) => console.warn('Restock arming failed:', e))
 // past-due alarm ever being delivered (user report 2026-09-15/2026-09-22).
 // The heartbeat re-asks the same check every few minutes as the reliability
 // net; this wake-path call just makes it prompt on reopen.
-const wakeWork = ensureScheduledRun()
+const wakeWork = ready.then(() => ensureScheduledRun())
   .then(async () => {
     await ensureRecoveryWatchdogs(await readRunState(), { search: SEARCH_ALARM, routine: ROUTINE_RECOVERY_ALARM })
     return withActivityLock(async () => {
@@ -136,7 +148,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 // Revive an interrupted batch (also fires on the normal schedule). The
 // restock watcher (Phase 2) will ride the same event with its own alarm name.
-chrome.alarms.onAlarm.addListener((alarm) => {
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  await ready
   if (alarm.name === RESTOCK_ALARM) withActivityLock(() => restockFire()).catch(e => console.warn('Restock watch failed:', e))
   if (alarm.name === POSTPONED_ALARM) withActivityLock(() => runPostponedIfDue()).catch(async e => {
     console.warn('Postponed routine deferred:', e)
@@ -205,7 +218,7 @@ chrome.windows.onRemoved.addListener((windowId) => {
 // function's only job is dispatch.
 
 chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) => {
-  handleMessage(message)
+  ready.then(() => handleMessage(message))
     .then(sendResponse)
     .catch((e) => sendResponse({ ok: false, error: String(e instanceof Error ? e.message : e) }))
   return true // the reply is async
@@ -249,7 +262,11 @@ async function handleMessage(message: Message): Promise<MessageResponse> {
       // Fire-and-forget: worst case the read waits out a slow dashboard for
       // ~30s, longer than the popup's response channel should be held open.
       // The popup learns the outcome from lastStats instead.
-      return launchExclusive(() => refreshStats())
+      return launchExclusive(async () => {
+        await refreshStats()
+        // One task for both: a second message would be refused as busy.
+        if (message.redeem) await checkRedeemAvailability()
+      })
     case 'REFRESH_REDEEM':
       // Same fire-and-forget reasoning as REFRESH_STATS: three page loads and
       // hydration waits, ~45s — the popup's Redeem view learns the outcome

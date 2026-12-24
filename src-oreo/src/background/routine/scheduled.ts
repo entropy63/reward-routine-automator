@@ -30,7 +30,7 @@ import { setLastTabAction } from '../core/log.ts'
 import { scheduledDue, nextScheduledAt } from '../pure/schedule.ts'
 import { runStartupSequence } from './routine.ts'
 import { getLocal, setLocal, KEYS } from '../../shared/storage.ts'
-import { inQuietHours } from '../pure/run-tools.ts'
+import { inQuietHours, quietHoursEndAt } from '../pure/run-tools.ts'
 import { localDayKey } from '../core/day.ts'
 
 // The punctual alarm: a one-shot at the next occurrence, so an idle-but-awake
@@ -41,7 +41,7 @@ export const SCHEDULED_ALARM = 'scheduledRun'
 // delivery has to land at the right instant.
 export const SCHEDULED_HEARTBEAT = 'scheduledHeartbeat'
 export const POSTPONED_ALARM = 'postponedRoutine'
-export interface PostponedRoutine { day: string; until: number; source?: 'user' | 'startup' }
+export interface PostponedRoutine { day: string; until: number; source?: 'user' | 'startup' | 'scheduled' }
 
 export async function postponeRoutine(minutes: number): Promise<void> {
   const duration = Math.max(5, Math.min(24 * 60, Math.floor(Number(minutes) || 60)))
@@ -54,6 +54,18 @@ export async function postponeRoutine(minutes: number): Promise<void> {
 export async function cancelPostpone(): Promise<void> {
   await chrome.storage.local.remove(KEYS.postponedRoutine)
   await chrome.alarms.clear(POSTPONED_ALARM)
+}
+
+// The startup run could not start because other work got in first: try again
+// shortly rather than losing it.
+export async function deferStartup(): Promise<void> {
+  const settings = await getSettings()
+  if (!settings.startupEnabled) return
+  const waiting = await getLocal<PostponedRoutine>(KEYS.postponedRoutine)
+  if (waiting && waiting.until > Date.now()) return
+  const until = Date.now() + 5 * 60_000
+  await setLocal(KEYS.postponedRoutine, { day: localDayKey(), until, source: 'startup' })
+  await chrome.alarms.create(POSTPONED_ALARM, { when: until })
 }
 
 let postponedRunning = false
@@ -71,7 +83,7 @@ async function runPostponedOwned(): Promise<void> {
     return
   }
   const settings = await getSettings()
-  if (deferred.source === 'startup' && !settings.startupEnabled) { await cancelPostpone(); return }
+  if ((deferred.source === 'startup' && !settings.startupEnabled) || (deferred.source === 'scheduled' && !settings.scheduledRunEnabled)) { await cancelPostpone(); return }
   const state = await readRunState()
   if (inQuietHours(settings) || state.batch || state.routine || state.activity) {
     await chrome.alarms.create(POSTPONED_ALARM, { delayInMinutes: 5 })
@@ -99,10 +111,25 @@ const RETARGET_TOLERANCE_MS = 60000
 // second caller sees it set and bails. Module-level = one worker, one guard.
 let scheduledRunning = false
 
+// Remembers since when the current time has been scheduled. Switching the
+// schedule on, or moving it, at 14:00 must not count 00:20 as a missed run and
+// start the routine on the spot. No record at all means the schedule was on
+// before this was tracked, so today still counts.
+interface ScheduleArmed { time: string; at: number }
+async function scheduleArmedAt(enabled: boolean, time: string): Promise<number> {
+  const armed = await getLocal<ScheduleArmed>(KEYS.scheduleArmed)
+  const current = enabled ? time : ''
+  if (armed && armed.time === current) return armed.at
+  const at = armed && enabled ? Date.now() : 0
+  await setLocal(KEYS.scheduleArmed, { time: current, at })
+  return at
+}
+
 // Idempotent arming — safe (and intended) to call on every worker wake and on
 // every settings change.
 export async function ensureScheduledRun(): Promise<void> {
   const settings = await getSettings()
+  await scheduleArmedAt(settings.scheduledRunEnabled, settings.scheduledRunTime)
   const punctual = await chrome.alarms.get(SCHEDULED_ALARM)
   const heartbeat = await chrome.alarms.get(SCHEDULED_HEARTBEAT)
 
@@ -143,13 +170,13 @@ export async function ensureScheduledRun(): Promise<void> {
 // a log row — the decision itself is identical for all three.
 export async function runScheduledIfDue(source: 'punctual' | 'heartbeat' | 'wake'): Promise<void> {
   const settings = await getSettings()
-  if (inQuietHours(settings)) return
   const postponed = await getLocal<PostponedRoutine>(KEYS.postponedRoutine)
   if (postponed && postponed.until > Date.now()) return
   const decision = scheduledDue({
     enabled: settings.scheduledRunEnabled,
     scheduledTime: settings.scheduledRunTime,
     lastHandledDay: (await getLocal<string>(KEYS.lastScheduledDay)) ?? null,
+    armedAt: await scheduleArmedAt(settings.scheduledRunEnabled, settings.scheduledRunTime),
     now: new Date(),
   })
 
@@ -161,6 +188,17 @@ export async function runScheduledIfDue(source: 'punctual' | 'heartbeat' | 'wake
     if (decision.reason === 'done-today' && source === 'punctual') {
       await setLastTabAction('Scheduled — the routine already ran today, skipped', true)
     }
+    return
+  }
+
+  // Due inside quiet hours: hold it until they end. Without this, a time such as
+  // 23:00 was "early" again after midnight and never ran at all.
+  const quietEnd = quietHoursEndAt(settings)
+  if (quietEnd != null) {
+    await setLocal(KEYS.postponedRoutine, { day: decision.day, until: quietEnd, source: 'scheduled' })
+    await chrome.alarms.create(POSTPONED_ALARM, { when: quietEnd })
+    await setLocal(KEYS.lastScheduledDay, decision.day)
+    await setLastTabAction(`Scheduled — quiet hours, the routine will run at ${settings.quietHoursEnd}`, true)
     return
   }
 

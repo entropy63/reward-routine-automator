@@ -16,7 +16,7 @@ export type Message =
   | { type: 'RUN_KEEP_EARNING' }
   | { type: 'RUN_CLAIM' }
   | { type: 'RUN_IMAGE_SEARCH' }
-  | { type: 'REFRESH_STATS' }
+  | { type: 'REFRESH_STATS'; redeem?: boolean }
   | { type: 'REFRESH_REDEEM' }
   | { type: 'SYNC_ORDERS'; forceAll?: boolean }
   | { type: 'REDEEM_OVERWATCH'; url: string; label: string }

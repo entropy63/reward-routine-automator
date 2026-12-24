@@ -50,6 +50,9 @@ export interface DueInput {
   // visibly skipped) — the once-a-day latch, so repeated heartbeats after the
   // moment don't re-run the round.
   lastHandledDay: string | null
+  // When the schedule was switched on or its time last changed. A moment before
+  // that was never promised, so it is not a missed run.
+  armedAt?: number
   now: Date
 }
 
@@ -76,6 +79,7 @@ export function scheduledDue(input: DueInput): DueDecision {
   )
   // Not there yet today — the alarm/heartbeat will ask again after the moment.
   if (input.now.getTime() < moment.getTime()) return { due: false, reason: 'early' }
+  if (input.armedAt && moment.getTime() < input.armedAt) return { due: false, reason: 'early' }
   return { due: true, day: today }
 }
 

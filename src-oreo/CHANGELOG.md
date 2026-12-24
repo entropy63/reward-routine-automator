@@ -1,5 +1,19 @@
 # Oreo changelog
 
+8.1.1: bug hunt. Checked with tests and local copies of the pages, not on live Bing.
+- Redeem: gift cards and card values no longer go missing. Old short lists are read again, a page that loads slowly no longer replaces a fuller list, sold-out cards stay in the list, opening an item waits for a running read, and prices are read after they settle (Arabic pages too).
+- Points: balances under 100 are read, a missed read keeps the last balance, and 1,234 claimed points no longer show as 1.
+- Goal estimate: a streak finished today is not counted twice, and days without a read count in the daily average.
+- Schedule: a time inside quiet hours now runs when they end, and switching the schedule on no longer starts the routine at once.
+- Background searches (Prowl) fire as set; their timer used to restart over and over.
+- Closing the browser during a read no longer blocks every later run.
+- The day is marked done only after a full routine that Bing answered. A browser-start run that finds other work going retries in 5 minutes.
+- End of routine: other sites' dashboard.html pages and open redeem pages are left alone.
+- Backup works again after an interrupted routine.
+- Refresh updates the redeem amounts too. Yesterday's search points are not shown as today's.
+- Settings: quiet-hours times save as typed, a quick AM/PM press keeps the typed hour, a popup height under 240 becomes 240, a change that cannot be saved says so, the old Run row is gone, and one tab always stays visible.
+- Messages: orders sync, dashboard refresh, a refused redeem, and Run searches pressed while the last one is stopping now say why nothing started.
+
 8.1.0: Settings in expandable categories.
 - The long scroll of 14 cards is now eight sections, each with an icon, a name, a one-line summary of what is on, and a chevron: Appearance, Automatic runs, Searches, Tasks and tabs, Goals and rewards, Popup and controls, Backup and diagnostics, Advanced.
 - Every setting is still there with the same stored name and default; settings that only matter while a switch is on (Scheduled time, Prowl interval, Searches per batch, Quiet window, Restock check) sit right under it, indented, and dim while it is off.

@@ -353,10 +353,10 @@ function stashRoutineTabs(ids: number[]): Promise<unknown> {
 // is the dashboard's overlay now) — its tab is exempt from the Clear-tabs
 // sweep: it is the user's board the overlay landed on, never a routine tab
 // to close.
-const DASHBOARD_URL = 'dashboard.html'
+const dashboardUrl = (): string => chrome.runtime.getURL('dashboard.html')
 
 function isDashboardTab(tab: chrome.tabs.Tab): boolean {
-  return isDashboardUrl(tab.url, DASHBOARD_URL) || isDashboardUrl(tab.pendingUrl, DASHBOARD_URL)
+  return isDashboardUrl(tab.url, dashboardUrl()) || isDashboardUrl(tab.pendingUrl, dashboardUrl())
 }
 
 // When a routine finishes it opens a fresh dashboard for the finish overlay to
@@ -421,7 +421,7 @@ export async function closeBingRewardsTabs(keepIds: Array<number | null | undefi
   const doomed = pickFinishSweep(tabs, {
     keepIds: keep,
     keepPinned: settings.keepPinnedTabs,
-    dashboardMatch: DASHBOARD_URL,
+    dashboardMatch: dashboardUrl(),
   })
   if (!doomed.length || !(await cleanupEpochMatches(expectedEpoch))) return 0
 
