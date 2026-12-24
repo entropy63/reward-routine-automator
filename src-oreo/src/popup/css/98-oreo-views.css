@@ -168,7 +168,9 @@
 .view:not(.today-view) .seg { white-space: nowrap; padding: 6px 10px; }
 /* Scheduled time: hour : minute AM/PM is wider than the row, so it wraps under the label. */
 .set-row:has(.field-sep) { flex-wrap: wrap; }
-.set-row:has(.field-sep) .set-control { max-width: 100%; margin-left: auto; }
+.set-row:has(.field-sep) > .set-row-text { flex: 0 0 auto; }  /* the label never squeezes, so a wide font wraps the control instead of clipping it */
+.set-row:has(.field-sep) .set-control { max-width: 100%; margin-left: auto; flex: 0 0 auto; }
+.set-row:has(.field-sep) .numfield input { width: 56px; }
 /* Accent colours: four per row instead of six plus two. */
 .swatches { max-width: 122px; }
 /* Range sliders: a dark-mode safe track (the native one showed a white end) with an accent fill. */
