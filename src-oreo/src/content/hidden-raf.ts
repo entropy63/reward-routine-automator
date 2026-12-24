@@ -1,7 +1,8 @@
-// Lets a Rewards page finish rendering in a background tab (8.1.2).
+// Lets a Bing or Rewards page finish rendering while it is hidden (8.1.2).
 //
-// Automation tabs are background tabs, so the popup stays open. Chrome never
-// runs requestAnimationFrame in a hidden tab, and React puts streamed content
+// The automation window sits behind the user's browser (8.3.0), and Windows
+// counts a fully covered window as hidden. Chrome never runs
+// requestAnimationFrame in a hidden tab, and React puts streamed content
 // on the page inside that very callback: the page stays on its placeholders,
 // and every reader and tile opener finds nothing. This MAIN-world,
 // document_start script also runs such a callback from a timer while the tab is

@@ -6,7 +6,9 @@ import { createContext, runInContext } from 'node:vm'
 import { join } from 'node:path'
 
 // 8.0.1: every popup action opened a foreground tab and closed the popup.
-// Automation must only ever create background tabs and never focus a window.
+// Automation must only ever create background tabs and never focus its window.
+// 8.3.0: the one exception is raising the user's own window again after the
+// automation window appears (see automation-window-lifecycle.test.ts).
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -151,7 +153,7 @@ test('window removal: Oreo closing it is self, the user closing it is user, othe
   assert.equal(await h.run(`handleAutomationWindowRemoved(${c.windowId})`), 'self')
 })
 
-test('the automation window never uses windows.update', async () => {
+test('with the user in another program, no window is focused or updated', async () => {
   const h = loadNormalTabs()
   await h.run("createNormalTab('https://rewards.bing.com/')")
   await h.run("createNormalTab('https://www.bing.com/')")

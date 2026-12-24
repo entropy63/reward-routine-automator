@@ -23,10 +23,11 @@ export default defineManifest({
   // ?meowprobe=1 (one regex test) — the routine's own rewards tabs are
   // untouched.
   content_scripts: [
-    // Background tabs get no animation frames, and the Rewards pages need one
-    // to show their content (see the file's header).
+    // Hidden tabs get no animation frames, and Bing and Rewards pages need one
+    // to show their content (see the file's header). Both hosts since 8.3.0:
+    // the window behind the user's browser counts as hidden on Windows.
     {
-      matches: ['https://rewards.bing.com/*'],
+      matches: ['https://rewards.bing.com/*', 'https://www.bing.com/*'],
       js: ['src/content/hidden-raf.ts'],
       run_at: 'document_start',
       world: 'MAIN',

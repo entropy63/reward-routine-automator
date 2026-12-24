@@ -46,3 +46,12 @@ test('frames waiting when the tab is hidden still run', () => {
   p.window.requestAnimationFrame(() => ran++)
   p.hide(); runAll(p.timers); assert.equal(ran, 1)
 })
+
+// 8.3.0: the automation window sits behind the user's window, and Windows
+// counts a covered window as hidden, so search pages need the frames too.
+test('the shim runs on every automated Bing page, not only Rewards', () => {
+  const manifest = readFileSync(new URL('../manifest.config.ts', import.meta.url), 'utf8')
+  const block = manifest.slice(manifest.lastIndexOf('{', manifest.indexOf('hidden-raf.ts')), manifest.indexOf('}', manifest.indexOf('hidden-raf.ts')))
+  assert.match(block, /'https:\/\/rewards\.bing\.com\/\*'/)
+  assert.match(block, /'https:\/\/www\.bing\.com\/\*'/)
+})

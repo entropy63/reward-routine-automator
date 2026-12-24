@@ -10,11 +10,20 @@
 // and the user's own window and tabs are never touched. The hidden-raf shim
 // stays: a window that is covered or minimised is hidden again.
 //
+// 8.3.0: that window sits BEHIND the user's browser window, fully inside its
+// bounds, so nothing of it shows. Chrome has no "send to back" call, and a new
+// unfocused window can still land on top (Windows), so the user's window is
+// raised again right after - but only if it had the focus just before, so
+// focus is never pulled from another program. A covered window counts as
+// hidden on Windows, which is why content/hidden-raf.ts matters. With no room
+// to hide it (user window minimised or too small) it is created minimised.
+//
 // Rules:
 //  - Never `focused: true` for automation. A tab in the automation window is
 //    created inactive and then selected with tabs.update (tabs.create with
 //    active:true would focus the window). `active: true` on create is only
-//    for openUserTab(), the one opener for pages the user asked to see.
+//    for openUserTab(), the one opener for pages the user asked to see. The
+//    one `focused: true` on a window that already exists is raiseUserWindow().
 //  - Never one window per tab: requests are serialised and share one window.
 //  - The window id and the tabs Oreo put there live in storage.session, so a
 //    service worker restart finds the window again and a stale id is dropped.
@@ -27,14 +36,17 @@
 // This file imports nothing: tests load it into a bare vm context.
 
 const STATE_KEY = 'oreoAutomationWindow'
-// Wide enough that Bing serves its desktop layout.
+// Preferred size. The width is the one 8.2.0 used (Bing and Rewards serve their
+// desktop layout); the height is lower so it fits inside a laptop browser.
 const WINDOW_WIDTH = 1100
-const WINDOW_HEIGHT = 700
-// Chrome refuses bounds that are less than half on screen, and a new unfocused
-// window can still land on top of the user's. So it is put against the bottom
-// edge of the user's window and pushed down until only 55% of its height is
-// above that edge; on a maximised window the rest is below the screen.
-const VISIBLE_SHARE = 0.55
+const WINDOW_HEIGHT = 600
+// The smallest it may shrink to when the user's window is narrow. 1040 leaves a
+// page at least 1024px wide (the usual desktop breakpoint) after the borders.
+const MIN_WIDTH = 1040
+const MIN_HEIGHT = 500
+// Gap to the user's window edges: a maximised Windows window reaches 8px past
+// the screen, and Windows 11 corners are rounded.
+const MARGIN = 16
 
 interface AutomationState {
   windowId: number
@@ -138,33 +150,106 @@ export async function createBackgroundTab(url: string, requireWindow = true): Pr
   return chrome.tabs.create({ windowId, url, pinned: false, active: false })
 }
 
-async function windowBounds(): Promise<Partial<chrome.windows.CreateData>> {
-  const bounds: Partial<chrome.windows.CreateData> = { width: WINDOW_WIDTH, height: WINDOW_HEIGHT }
-  try {
-    const id = await userWindowId()
-    if (id == null) return bounds
-    const ref = await chrome.windows.get(id)
-    if (ref.left != null && ref.top != null && ref.width && ref.height) {
-      bounds.left = Math.max(ref.left, ref.left + ref.width - WINDOW_WIDTH)
-      bounds.top = Math.round(ref.top + ref.height - WINDOW_HEIGHT * VISIBLE_SHARE)
-    }
-  } catch {
-    // default placement
+// Where the window goes: centred inside the user's window. null = there is no
+// room to hide it there (minimised, too small, no window), so it is minimised.
+export function hiddenBounds(ref: chrome.windows.Window | undefined): { left: number; top: number; width: number; height: number } | null {
+  if (!ref || ref.state === 'minimized' || ref.left == null || ref.top == null || !ref.width || !ref.height) return null
+  const width = Math.min(WINDOW_WIDTH, ref.width - 2 * MARGIN)
+  const height = Math.min(WINDOW_HEIGHT, ref.height - 2 * MARGIN)
+  if (width < MIN_WIDTH || height < MIN_HEIGHT) return null
+  return {
+    left: ref.left + Math.floor((ref.width - width) / 2),
+    top: ref.top + Math.floor((ref.height - height) / 2),
+    width,
+    height,
   }
-  return bounds
+}
+
+async function getWindow(id: number | undefined): Promise<chrome.windows.Window | undefined> {
+  if (id == null) return undefined
+  try {
+    return await chrome.windows.get(id)
+  } catch {
+    return undefined
+  }
+}
+
+// The toolbar popup takes the focus from its window while it is open.
+async function popupIsOpen(): Promise<boolean> {
+  try {
+    const contexts = await chrome.runtime.getContexts({ contextTypes: ['POPUP' as chrome.runtime.ContextType] })
+    return contexts.length > 0
+  } catch {
+    return false
+  }
+}
+
+// Oreo's own "Start the routine?" prompt has the focus just after "Start now".
+async function ownPromptIsFocused(): Promise<boolean> {
+  try {
+    const prompt = chrome.runtime.getURL('confirm.html')
+    const all = await chrome.windows.getAll({ populate: true })
+    return all.some((win) => win.focused && (win.tabs || []).some((tab) => (tab.url || tab.pendingUrl) === prompt))
+  } catch {
+    return false
+  }
+}
+
+interface UserView {
+  win: chrome.windows.Window | undefined
+  /** The user is working in that window (or in Oreo's popup/prompt over it). */
+  focused: boolean
+  popup: boolean
+}
+
+async function userView(): Promise<UserView> {
+  const win = await getWindow(await userWindowId())
+  if (!win || win.state === 'minimized') return { win, focused: false, popup: false }
+  const popup = await popupIsOpen()
+  const focused = popup || !!win.focused || (await ownPromptIsFocused())
+  return { win, focused, popup }
+}
+
+// Put the user's window back on top of the automation window. Only when it had
+// the focus before the automation window appeared and nothing outside Chrome
+// has taken it since: a game or another program is never interrupted.
+async function raiseUserWindow(view: UserView, autoId: number): Promise<void> {
+  const id = view.win?.id
+  if (id == null || !view.focused) return
+  if (!view.popup) {
+    const now = await getWindow(id)
+    const auto = await getWindow(autoId)
+    if (!now?.focused && !auto?.focused) return
+  }
+  try {
+    await chrome.windows.update(id, { focused: true })
+  } catch {
+    return
+  }
+  if (!view.popup) return
+  // Raising the window closes the toolbar popup the run was started from:
+  // open it again (Chrome 127+; older Chrome just leaves it closed).
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    if (!(await popupIsOpen())) await chrome.action.openPopup({ windowId: id })
+  } catch {
+    // not allowed here
+  }
 }
 
 async function openAutomationWindow(url: string): Promise<chrome.tabs.Tab | null> {
-  const bounds = await windowBounds()
+  const view = await userView()
+  const bounds = hiddenBounds(view.win)
+  const base: chrome.windows.CreateData = { url, type: 'normal', focused: false }
   let win: chrome.windows.Window | undefined
   try {
-    win = await chrome.windows.create({ url, type: 'normal', focused: false, ...bounds })
+    win = await chrome.windows.create(bounds ? { ...base, ...bounds } : { ...base, state: 'minimized' })
   } catch {
-    // bounds refused (not enough on screen): size only, then nothing
+    // bounds refused (user window partly off screen): minimised, then plain
     try {
-      win = await chrome.windows.create({ url, type: 'normal', focused: false, width: WINDOW_WIDTH, height: WINDOW_HEIGHT })
+      win = await chrome.windows.create({ ...base, state: 'minimized' })
     } catch {
-      win = await chrome.windows.create({ url, type: 'normal', focused: false })
+      win = await chrome.windows.create(base)
     }
   }
   const tab = win?.tabs?.[0]
@@ -173,6 +258,7 @@ async function openAutomationWindow(url: string): Promise<chrome.tabs.Tab | null
     return null
   }
   await save({ windowId: win.id, tabIds: [tab.id] })
+  if (win.state !== 'minimized') await raiseUserWindow(view, win.id)
   return tab
 }
 
