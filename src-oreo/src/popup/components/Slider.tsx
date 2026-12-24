@@ -42,6 +42,7 @@ export function Slider({
         step={step}
         aria-label={ariaLabel}
         disabled={disabled}
+        style={{ ['--fill' as string]: `${((local - (min ?? 0)) / (((max ?? 100) - (min ?? 0)) || 1)) * 100}%` }}
         onChange={(e) => setLocal(Number(e.target.value))}
         onPointerUp={commit}
         onKeyUp={commit}

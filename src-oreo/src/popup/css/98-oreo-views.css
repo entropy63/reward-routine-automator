@@ -160,3 +160,32 @@
 /* 8.0.1 spacing: the pane that holds the search row and the list had no gap. */
 .rb-pane { display: flex; flex-direction: column; gap: var(--sp-3); }
 .rb-head .btn, .rb-head .rb-search { min-height: 36px; }
+
+/* 8.0.3 Settings fixes */
+/* Native buttons/inputs/selects ignored the popup font (segmented buttons, backup buttons). */
+.view button, .view input, .view select, .view textarea { font-family: inherit; }
+/* Segmented labels stay on one line ("Per step" used to wrap into two). */
+.view:not(.today-view) .seg { white-space: nowrap; padding: 6px 10px; }
+/* Scheduled time: hour : minute AM/PM is wider than the row, so it wraps under the label. */
+.set-row:has(.field-sep) { flex-wrap: wrap; }
+.set-row:has(.field-sep) .set-control { max-width: 100%; margin-left: auto; }
+/* Accent colours: four per row instead of six plus two. */
+.swatches { max-width: 122px; }
+/* Range sliders: a dark-mode safe track (the native one showed a white end) with an accent fill. */
+.sliderfield input[type='range'] { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; }
+.sliderfield input[type='range']::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), color-mix(in srgb, var(--text) 18%, transparent) var(--fill, 0%));
+}
+.sliderfield input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -5px;
+  border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); box-shadow: 0 0 0 1px var(--line);
+}
+/* A section title was followed by a double gap (title margin + first row padding). */
+.view:not(.today-view) .card-head + .set-row { padding-top: 0; }
+/* Export diagnostics: breathing room around the note above it. */
+.backup-diagnostics-note { margin: 16px 0 8px; }
+.backup-diagnostics-note + .btn { margin-bottom: 4px; }
+.sliderfield input[type='range']:disabled { opacity: 0.45; cursor: default; }
+/* Explanatory paragraphs inside Settings cards (e.g. under "Sync goal with Bing"): hint size and spacing. */
+.view:not(.today-view) .card > p.muted.small { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--text-dim); }

@@ -1,5 +1,12 @@
 # Oreo changelog
 
+8.0.3: Settings visual fixes.
+- Segmented buttons (Mode, Close opened tabs, streaks) and the Backup buttons use the popup font again; "Per step" no longer wraps.
+- Scheduled time no longer runs off the right edge (AM/PM was cut off); it wraps under its label when tight.
+- Sliders (Brightness, Glass blur) have a dark-safe track with an accent fill instead of a white end.
+- Accent colours sit in two even rows of four.
+- Less empty space under each card title; the note under "Sync goal with Bing" uses hint size and spacing; more room around "Export diagnostics".
+
 8.0.2:
 - The Settings gear is now a real gear (toothed outline, centre hole) in the popup dock and the dashboard.
 - Popup: Settings no longer has a Back arrow; it shows the Oreo logo and name like the other tabs, and you leave it with the dock tabs. Run options keeps its Back button. Dock tabs stay clickable with Escape the mouse on.
