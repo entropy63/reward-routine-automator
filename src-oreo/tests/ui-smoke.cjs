@@ -669,7 +669,6 @@ const { browserOptions, browserName } = require('./browser-fixture.cjs');
     await checkBarrier('bottom',false,'Low-power bottom backing clears independently');
     await checkBarrier('top',true,'Low-power top backing remains shown');
     await finish.getByRole('button',{name:'Settings',exact:true}).click();
-    await openSections(finish);
     await finish.locator('.cursor-glow--rest').waitFor();
     await checkBlur(finish.locator('.dash-panel'),0,'Low-power dashboard widget');
     await checkBlur(finish.locator('.dash-edit-bar'),0,'Low-power dashboard controls');

@@ -267,3 +267,7 @@
 @media (prefers-reduced-motion: reduce) {
   .set-section-region, .set-section-chev, .set-section { transition: none !important; }
 }
+/* Quiet window: two time fields wrap under their label instead of overflowing. */
+.set-row:has(.backup-time) { flex-wrap: wrap; }
+.set-row:has(.backup-time) .set-control { max-width: 100%; margin-left: auto; flex: 0 0 auto; }
+.set-row:has(.backup-time) .field-inline { flex-wrap: wrap; justify-content: flex-end; }
