@@ -5,6 +5,8 @@ Build 2. Plain JavaScript, ES modules, no build step.
 Source in this branch: `src-donut/` (version **3.2.1**).
 Full feature list: [FEATURES.md](FEATURES.md) (shared README of the whole project, kept as it was).
 
+Older name(s) of this build: [the pounce](https://github.com/entropy63/reward-routine-automator/tree/release/the-pounce) (confirmed) and [the cat](https://github.com/entropy63/reward-routine-automator/tree/release/the-cat) (guess).
+
 Back to [all codenames](https://github.com/entropy63/reward-routine-automator/tree/main).
 
 ## Releases (newest first)
